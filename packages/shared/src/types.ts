@@ -70,6 +70,13 @@ export interface SearchResult {
   is_open: boolean;
 }
 
+export interface SearchResponse {
+  results: SearchResult[];
+  radius_m: number; // radius the auto-expanding search settled on (metres)
+  count: number;
+  maxed_out: boolean; // reached the Ethiopia-wide cap with < min results
+}
+
 export interface Payment {
   id: string;
   pharmacy_id: string;

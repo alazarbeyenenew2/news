@@ -133,7 +133,7 @@ func (s *Store) SeedSampleData(ctx context.Context, password string, trialDays i
 			return nil, fmt.Errorf("seed subscription for %q: %w", sp.name, err)
 		}
 
-		for j := 0; j < 5 && len(medIDs) > 0; j++ {
+		for j := 0; j < 8 && len(medIDs) > 0; j++ {
 			mid := medIDs[(i+j)%len(medIDs)]
 			price := prices[(i+j)%len(prices)]
 			if _, err := s.pool.Exec(ctx, `

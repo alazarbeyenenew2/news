@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   SearchResult,
+  SearchResponse,
   formatDistance,
   formatPrice,
   medicineLabel,
@@ -23,6 +24,8 @@ function ResultsInner() {
 
   const [loc, setLoc] = useState<LatLng | null>(null);
   const [results, setResults] = useState<SearchResult[] | null>(null);
+  const [radiusM, setRadiusM] = useState<number | null>(null);
+  const [maxedOut, setMaxedOut] = useState(false);
   const [sort, setSort] = useState<"distance" | "price">("distance");
   const [view, setView] = useState<"list" | "map">("list");
   const [error, setError] = useState<string | null>(null);
@@ -41,9 +44,14 @@ function ResultsInner() {
     if (medicineId) qp.set("medicine_id", medicineId);
     if (q) qp.set("q", q);
     setResults(null);
+    setError(null);
     api
-      .get<SearchResult[]>(`/api/search?${qp.toString()}`)
-      .then(setResults)
+      .get<SearchResponse>(`/api/search?${qp.toString()}`)
+      .then((res) => {
+        setResults(res.results);
+        setRadiusM(res.radius_m);
+        setMaxedOut(res.maxed_out);
+      })
       .catch((e) => setError(e.message));
   }, [ready, loc, medicineId, q, sort, api]);
 
@@ -97,14 +105,23 @@ function ResultsInner() {
         <p className="px-4 text-sm text-red-600">{error}</p>
       )}
 
+      {results && results.length > 0 && radiusM != null && (
+        <p className="px-4 pb-1 text-xs text-slate-400">
+          {results.length} found within {formatDistance(radiusM)} of you
+          {maxedOut ? " (searched all of Ethiopia)" : ""}
+        </p>
+      )}
+
       {!results ? (
-        <Spinner label="Searching nearby pharmacies…" />
+        <Spinner label="Searching outward from your location…" />
       ) : results.length === 0 ? (
         <div className="px-4 py-12 text-center text-slate-500">
           <p className="text-4xl">🔍</p>
-          <p className="mt-2 font-medium">No pharmacy nearby has this yet.</p>
+          <p className="mt-2 font-medium">
+            No pharmacy in Ethiopia has this listed yet.
+          </p>
           <p className="mt-1 text-sm">
-            Try a wider area or a different name. We log unmet searches to help
+            Try a different name or spelling. We log unmet searches to help
             pharmacies stock it.
           </p>
         </div>

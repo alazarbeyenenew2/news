@@ -245,3 +245,44 @@ func (s *Store) SearchNearby(ctx context.Context, sp SearchParams) ([]domain.Sea
 	}
 	return out, rows.Err()
 }
+
+// MaxEthiopiaRadiusM caps the auto-expanding search to roughly Ethiopia's
+// extent, so it never reaches beyond the country from any point inside it.
+const MaxEthiopiaRadiusM = 1_700_000 // ~1700 km
+
+// searchRadiusSteps are the radii (metres) the expanding search tries in order,
+// growing from neighbourhood scale out to country-wide.
+var searchRadiusSteps = []float64{
+	3000, 7000, 15000, 30000, 75000, 150000, 400000, 800000, MaxEthiopiaRadiusM,
+}
+
+// SearchNearbyExpanding starts at the user's location and widens the radius
+// step by step until it finds at least minResults matches, stopping at
+// MaxEthiopiaRadiusM. It returns the matches found at the radius where the
+// threshold was met (or the widest radius tried) together with that radius in
+// metres. Honours the SortByPrice flag: at the chosen radius, results are
+// ordered by the requested sort.
+func (s *Store) SearchNearbyExpanding(ctx context.Context, sp SearchParams, minResults int) ([]domain.SearchResult, float64, error) {
+	if minResults <= 0 {
+		minResults = 5
+	}
+	if sp.Limit <= 0 {
+		sp.Limit = 50
+	}
+	var (
+		last  []domain.SearchResult
+		lastR float64
+	)
+	for _, r := range searchRadiusSteps {
+		sp.RadiusM = r
+		res, err := s.SearchNearby(ctx, sp)
+		if err != nil {
+			return nil, 0, err
+		}
+		last, lastR = res, r
+		if len(res) >= minResults {
+			break
+		}
+	}
+	return last, lastR, nil
+}

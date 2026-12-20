@@ -8,9 +8,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/medicine-finder/backend/internal/domain"
 	"github.com/medicine-finder/backend/internal/store"
 	"github.com/medicine-finder/backend/internal/telegram"
 )
+
+// minSearchResults is the number of nearby matches the expanding search tries
+// to reach before it stops widening the radius.
+const minSearchResults = 5
 
 // GET /api/medicines/search?q=... — typeahead over the medicine catalog.
 func (s *Server) handleMedicineSearch(w http.ResponseWriter, r *http.Request) {
@@ -45,15 +50,26 @@ func (s *Server) handleNearbySearch(w http.ResponseWriter, r *http.Request) {
 	if mid := qp.Get("medicine_id"); mid != "" {
 		sp.MedicineID = &mid
 	}
-	if radius, err := strconv.ParseFloat(qp.Get("radius"), 64); err == nil && radius > 0 {
-		sp.RadiusM = radius
-	}
 	if sp.Query == "" && sp.MedicineID == nil {
 		writeErr(w, http.StatusBadRequest, "q or medicine_id is required")
 		return
 	}
 
-	results, err := s.store.SearchNearby(r.Context(), sp)
+	// By default, expand the radius from the user's location until we have at
+	// least minSearchResults, capped to Ethiopia. An explicit radius forces a
+	// single fixed-radius search instead.
+	var (
+		results []domain.SearchResult
+		radiusM float64
+		err     error
+	)
+	if radius, perr := strconv.ParseFloat(qp.Get("radius"), 64); perr == nil && radius > 0 {
+		sp.RadiusM = radius
+		radiusM = radius
+		results, err = s.store.SearchNearby(r.Context(), sp)
+	} else {
+		results, radiusM, err = s.store.SearchNearbyExpanding(r.Context(), sp, minSearchResults)
+	}
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "search failed")
 		return
@@ -64,7 +80,12 @@ func (s *Server) handleNearbySearch(w http.ResponseWriter, r *http.Request) {
 		s.store.LogSearch(context.Background(), q, mid, nil, &lat, &lng, n)
 	}(firstNonEmpty(sp.Query, qp.Get("medicine_id")), sp.MedicineID, lat, lng, len(results))
 
-	writeJSON(w, http.StatusOK, results)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"results":   results,
+		"radius_m":  radiusM,
+		"count":     len(results),
+		"maxed_out": radiusM >= store.MaxEthiopiaRadiusM && len(results) < minSearchResults,
+	})
 }
 
 // GET /api/pharmacies/{id} — public pharmacy detail with its visible products.
