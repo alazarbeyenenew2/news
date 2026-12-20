@@ -21,6 +21,7 @@ interface Props {
   markers?: MapMarker[];
   route?: GeoJSON.Feature<GeoJSON.LineString> | null;
   onMarkerClick?: (id: string) => void;
+  onMapClick?: (lat: number, lng: number) => void; // tap to place a pin
   selectedId?: string | null;
   searching?: boolean; // show a radar pulse at the user location
   fit?: boolean; // auto-fit bounds to markers (default true)
@@ -75,6 +76,7 @@ export function Map({
   markers = [],
   route,
   onMarkerClick,
+  onMapClick,
   selectedId,
   searching,
   fit = true,
@@ -83,6 +85,8 @@ export function Map({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markerObjs = useRef<Marker[]>([]);
+  const clickRef = useRef(onMapClick);
+  clickRef.current = onMapClick;
 
   // Init map once.
   useEffect(() => {
@@ -106,6 +110,7 @@ export function Map({
       attributionControl: false,
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    map.on("click", (e) => clickRef.current?.(e.lngLat.lat, e.lngLat.lng));
     mapRef.current = map;
     return () => {
       map.remove();

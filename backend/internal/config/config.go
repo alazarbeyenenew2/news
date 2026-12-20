@@ -29,6 +29,10 @@ type Config struct {
 	// pharmacy gets an email/password login (shared SeedPassword).
 	SeedSampleData bool
 	SeedPassword   string
+
+	// Telegram usernames (without @) that are auto-approved as shop owners and
+	// may post freely.
+	SuperOwnerUsernames []string
 }
 
 // Load reads configuration from the environment, applying sensible defaults.
@@ -47,6 +51,7 @@ func Load() Config {
 		VerifyMinReports:    envInt("VERIFY_MIN_REPORTS", 2),
 		SeedSampleData:      envBool("SEED_SAMPLE_DATA", false),
 		SeedPassword:        env("SEED_PASSWORD", "pharma1234"),
+		SuperOwnerUsernames: splitCSV(strings.ToLower(env("SUPER_OWNER_USERNAMES", "alazarbeyene"))),
 	}
 }
 

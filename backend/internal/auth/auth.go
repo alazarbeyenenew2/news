@@ -18,8 +18,9 @@ const (
 
 // Claims is the JWT payload for all three principal kinds.
 type Claims struct {
-	Role       Role  `json:"role"`
-	TelegramID int64 `json:"tid,omitempty"` // for customer / renter
+	Role       Role   `json:"role"`
+	TelegramID int64  `json:"tid,omitempty"` // for customer / renter
+	Username   string `json:"usr,omitempty"` // telegram username (customer / renter)
 	jwt.RegisteredClaims
 }
 
@@ -32,11 +33,12 @@ func NewManager(secret string) *Manager { return &Manager{secret: []byte(secret)
 
 // Issue returns a signed JWT. subject is the app_users.id / admins.id (as a
 // string) depending on role.
-func (m *Manager) Issue(subject string, role Role, telegramID int64, ttl time.Duration) (string, error) {
+func (m *Manager) Issue(subject string, role Role, telegramID int64, username string, ttl time.Duration) (string, error) {
 	now := time.Now()
 	claims := Claims{
 		Role:       role,
 		TelegramID: telegramID,
+		Username:   username,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   subject,
 			IssuedAt:  jwt.NewNumericDate(now),

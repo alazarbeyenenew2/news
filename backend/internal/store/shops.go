@@ -84,19 +84,33 @@ type ShopInput struct {
 	Address   string
 	LogoURL   string
 	BannerURL string
+	Approved  bool // create already-approved (super owners)
 }
 
 func (s *Store) CreateShop(ctx context.Context, ownerTelegramID int64, in ShopInput) (*domain.Shop, error) {
+	status := "pending"
+	if in.Approved {
+		status = "approved"
+	}
 	const q = `
-		INSERT INTO shops (owner_telegram_id, name, owner_name, phone, location, address, logo_url, banner_url, status)
+		INSERT INTO shops (owner_telegram_id, name, owner_name, phone, location, address, logo_url, banner_url, status, verified)
 		VALUES ($1,$2,$3,$4,
 			CASE WHEN $5::float8 IS NULL OR $6::float8 IS NULL THEN NULL
 			     ELSE ST_SetSRID(ST_MakePoint($6,$5),4326)::geography END,
-			$7,$8,$9,'pending')
+			$7,$8,$9,$10,$11)
 		RETURNING ` + shopCols
 	return scanShop(s.pool.QueryRow(ctx, q,
 		ownerTelegramID, in.Name, nz(in.OwnerName), nz(in.Phone), in.Lat, in.Lng,
-		nz(in.Address), nz(in.LogoURL), nz(in.BannerURL)))
+		nz(in.Address), nz(in.LogoURL), nz(in.BannerURL), status, in.Approved))
+}
+
+// ApproveShopByOwner approves any pending shop belonging to an owner (used for
+// auto-approved super owners). No-op if the owner has no pending shop.
+func (s *Store) ApproveShopByOwner(ctx context.Context, ownerTelegramID int64) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE shops SET status='approved', verified=true, updated_at=now()
+		 WHERE owner_telegram_id=$1 AND status <> 'approved'`, ownerTelegramID)
+	return err
 }
 
 func (s *Store) ListShops(ctx context.Context, status string, limit, offset int) ([]domain.Shop, error) {

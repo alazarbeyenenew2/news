@@ -3,6 +3,7 @@ package httpapi
 import (
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -19,8 +20,9 @@ type telegramAuthReq struct {
 }
 
 type sessionResp struct {
-	Token string `json:"token"`
-	User  any    `json:"user,omitempty"`
+	Token      string `json:"token"`
+	User       any    `json:"user,omitempty"`
+	SuperOwner bool   `json:"super_owner,omitempty"`
 }
 
 // verifyInitData validates signed Mini App initData, falling back to an
@@ -50,12 +52,27 @@ func (s *Server) handleCustomerAuth(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "could not save user")
 		return
 	}
-	token, err := s.jwt.Issue(u.ID, auth.RoleCustomer, u.TelegramID, sessionTTL)
+	token, err := s.jwt.Issue(u.ID, auth.RoleCustomer, u.TelegramID, tu.Username, sessionTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not issue token")
 		return
 	}
 	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: u})
+}
+
+// isSuperOwner reports whether a Telegram username is configured as an
+// auto-approved shop owner.
+func (s *Server) isSuperOwner(username string) bool {
+	u := strings.ToLower(strings.TrimPrefix(username, "@"))
+	if u == "" {
+		return false
+	}
+	for _, su := range s.cfg.SuperOwnerUsernames {
+		if su == u {
+			return true
+		}
+	}
+	return false
 }
 
 // POST /api/renter/auth/telegram — authenticate a shop owner from the renter
@@ -71,13 +88,20 @@ func (s *Server) handleRenterAuth(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "invalid init data")
 		return
 	}
-	token, err := s.jwt.Issue("", auth.RoleRenter, tu.ID, sessionTTL)
+	token, err := s.jwt.Issue("", auth.RoleRenter, tu.ID, tu.Username, sessionTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not issue token")
 		return
 	}
+	// Super owners are auto-approved: if they already registered a shop that is
+	// still pending, approve it now.
+	if s.isSuperOwner(tu.Username) {
+		if err := s.store.ApproveShopByOwner(r.Context(), tu.ID); err != nil {
+			log.Printf("super-owner approve: %v", err)
+		}
+	}
 	sh, _ := s.store.GetShopByOwner(r.Context(), tu.ID)
-	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: sh})
+	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: sh, SuperOwner: s.isSuperOwner(tu.Username)})
 }
 
 type passwordLoginReq struct {
@@ -105,7 +129,7 @@ func (s *Server) handleRenterLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	token, err := s.jwt.Issue("", auth.RoleRenter, ownerTG, sessionTTL)
+	token, err := s.jwt.Issue("", auth.RoleRenter, ownerTG, "", sessionTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not issue token")
 		return
@@ -133,7 +157,7 @@ func (s *Server) handleAdminLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	token, err := s.jwt.Issue(admin.ID, auth.RoleAdmin, 0, sessionTTL)
+	token, err := s.jwt.Issue(admin.ID, auth.RoleAdmin, 0, "", sessionTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not issue token")
 		return

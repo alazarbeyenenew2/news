@@ -26,17 +26,18 @@ export default function ProfilePage() {
         </div>
 
         <div className="mt-4 divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+          <Row href="/owner" label="Switch to shop owner" icon="🏪" />
           <Row href="/wishlist" label="Saved items" icon="🤍" />
           <Row href="/catalog" label="Browse all" icon="🛍️" />
           <Row label="My rentals" icon="📦" hint="Coming soon" />
           <Row label="Language" icon="🌐" hint="English" />
         </div>
 
-        <div className="mt-6 rounded-2xl bg-brand-light p-4 text-center">
-          <p className="font-serif text-base font-semibold text-brand-dark">Own a rental shop?</p>
-          <p className="mt-1 text-xs text-brand-dark/80">List your clothes and reach customers nearby.</p>
-          <p className="mt-2 text-xs text-stone-500">Open the Qeme Renter app to get started.</p>
-        </div>
+        <Link href="/owner" className="mt-6 block rounded-2xl bg-gradient-to-br from-brand to-brand-dark p-4 text-center text-white">
+          <p className="font-serif text-base font-semibold">Own a rental shop?</p>
+          <p className="mt-1 text-xs text-white/85">List your clothes and reach customers nearby.</p>
+          <p className="mt-2 inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-semibold">Become a shop owner →</p>
+        </Link>
         <p className="mt-6 text-center text-[11px] text-stone-400">Qeme · Rent occasion wear</p>
       </div>
     </div>

@@ -199,6 +199,7 @@ jobs:
           VERIFY_MIN_REPORTS: ${{ vars.VERIFY_MIN_REPORTS }}
           SEED_SAMPLE_DATA: ${{ vars.SEED_SAMPLE_DATA }}
           SEED_PASSWORD: ${{ secrets.SEED_PASSWORD || vars.SEED_PASSWORD }}
+          SUPER_OWNER_USERNAMES: ${{ vars.SUPER_OWNER_USERNAMES }}
         run: |
           umask 077
           mkdir -p deploy-env
@@ -245,6 +246,7 @@ jobs:
           emit VERIFY_MIN_REPORTS "$VERIFY_MIN_REPORTS"
           emit SEED_SAMPLE_DATA "$SEED_SAMPLE_DATA"
           emit SEED_PASSWORD "$SEED_PASSWORD"
+          emit SUPER_OWNER_USERNAMES "$SUPER_OWNER_USERNAMES"
           emit PUBLIC_API_BASE "$PUBLIC_API_BASE"
           emit CORS_ORIGINS "$CORS_ORIGINS"
           emit API_DOMAIN "$API_DOMAIN"

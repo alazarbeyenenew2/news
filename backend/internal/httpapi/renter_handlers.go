@@ -17,15 +17,16 @@ func (s *Server) renterShop(r *http.Request) (*domain.Shop, error) {
 
 // GET /api/renter/me — the renter's shop (null if not registered yet).
 func (s *Server) handleRenterMe(w http.ResponseWriter, r *http.Request) {
+	super := s.isSuperOwner(claimsFrom(r.Context()).Username)
 	sh, err := s.renterShop(r)
 	if err == store.ErrNotFound {
-		writeJSON(w, http.StatusOK, map[string]any{"shop": nil})
+		writeJSON(w, http.StatusOK, map[string]any{"shop": nil, "super_owner": super})
 		return
 	} else if err != nil {
 		serverError(w, "could not load shop", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"shop": sh})
+	writeJSON(w, http.StatusOK, map[string]any{"shop": sh, "super_owner": super})
 }
 
 type registerShopReq struct {
@@ -54,11 +55,12 @@ func (s *Server) handleRenterRegister(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, "shop already registered")
 		return
 	}
-	tid := claimsFrom(r.Context()).TelegramID
-	sh, err := s.store.CreateShop(r.Context(), tid, store.ShopInput{
+	claims := claimsFrom(r.Context())
+	sh, err := s.store.CreateShop(r.Context(), claims.TelegramID, store.ShopInput{
 		Name: req.Name, OwnerName: req.OwnerName, Phone: req.Phone,
 		Lat: req.Lat, Lng: req.Lng, Address: req.Address,
 		LogoURL: req.LogoURL, BannerURL: req.BannerURL,
+		Approved: s.isSuperOwner(claims.Username),
 	})
 	if err != nil {
 		serverError(w, "could not register shop", err)
