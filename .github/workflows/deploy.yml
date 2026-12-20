@@ -1,0 +1,226 @@
+# Deploys Medicine Finder (PostGIS + Go backend + 3 Next.js apps, optional Caddy
+# HTTPS) to one server over SSH with Docker Compose.
+#
+# Runs on every push to main, or by hand: Actions -> Deploy -> Run workflow.
+# The server needs Docker (usable by DEPLOY_USER without sudo), the Docker
+# Compose plugin and rsync.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions -> Secrets):
+#   DEPLOY_HOST          server IP or hostname                                  (required)
+#   DEPLOY_USER          SSH user on the server                                 (required)
+#   DEPLOY_SSH_KEY       private key; its public key in the user's authorized_keys (required)
+#   DEPLOY_KNOWN_HOSTS   output of `ssh-keyscan -H <host>`                       (recommended)
+#   JWT_SECRET           long random string that signs session JWTs             (required)
+#   POSTGRES_USER        database user, e.g. pharmacy (fixed after first deploy) (required)
+#   POSTGRES_PASSWORD    database password                                       (required)
+#   ADMIN_EMAIL          bootstrap admin email                                   (required)
+#   ADMIN_PASSWORD       bootstrap admin password                                (required)
+#   USER_BOT_TOKEN       user Mini App bot token                                 (optional)
+#   PHARMACY_BOT_TOKEN   pharmacy Mini App bot token                             (optional)
+#   CHAPA_SECRET_KEY, TELEBIRR_APP_ID, TELEBIRR_APP_KEY                          (optional)
+#
+# Repository variables (same page -> Variables):
+#   POSTGRES_DB (pharmacy), DEPLOY_PORT (22), DEPLOY_PATH (medicine-finder),
+#   API_DOMAIN, USER_APP_DOMAIN, PHARMACY_APP_DOMAIN, ADMIN_DOMAIN
+#       when API_DOMAIN is set, Caddy (`--profile https`) serves everything over
+#       HTTPS and the frontends are built to call https://API_DOMAIN.
+#   VERIFY_AUTOHIDE_HOURS (24), VERIFY_MIN_REPORTS (2)
+#
+# The workflow writes the server's .env on each deploy and overwrites hand edits.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to server
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'medicine-finder' }}
+      API_DOMAIN: ${{ vars.API_DOMAIN }}
+      USER_APP_DOMAIN: ${{ vars.USER_APP_DOMAIN }}
+      PHARMACY_APP_DOMAIN: ${{ vars.PHARMACY_APP_DOMAIN }}
+      ADMIN_DOMAIN: ${{ vars.ADMIN_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required secrets
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY JWT_SECRET \
+                      POSTGRES_USER POSTGRES_PASSWORD ADMIN_EMAIL ADMIN_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set."; missing=1; fi
+          done
+          [ "$missing" = 0 ]
+          if ! [[ "$POSTGRES_USER" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
+            echo "::error::POSTGRES_USER must be lowercase letters, digits and _."; exit 1
+          fi
+          if [ "${#JWT_SECRET}" -lt 32 ]; then
+            echo "::warning::JWT_SECRET is shorter than 32 characters; use a long random string."
+          fi
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set; trusting the host key presented now."
+            ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host deploy
+            HostName $DEPLOY_HOST
+            User $DEPLOY_USER
+            Port $DEPLOY_PORT
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          EOF
+          ssh deploy 'command -v docker >/dev/null && docker compose version >/dev/null && docker info >/dev/null 2>&1 && command -v rsync >/dev/null' \
+            || { echo "::error::The server needs docker (usable by $DEPLOY_USER without sudo), the docker compose plugin and rsync."; exit 1; }
+
+      - name: Write .env from secrets and variables
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ vars.POSTGRES_DB || 'pharmacy' }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          USER_BOT_TOKEN: ${{ secrets.USER_BOT_TOKEN }}
+          PHARMACY_BOT_TOKEN: ${{ secrets.PHARMACY_BOT_TOKEN }}
+          CHAPA_SECRET_KEY: ${{ secrets.CHAPA_SECRET_KEY }}
+          TELEBIRR_APP_ID: ${{ secrets.TELEBIRR_APP_ID }}
+          TELEBIRR_APP_KEY: ${{ secrets.TELEBIRR_APP_KEY }}
+          VERIFY_AUTOHIDE_HOURS: ${{ vars.VERIFY_AUTOHIDE_HOURS }}
+          VERIFY_MIN_REPORTS: ${{ vars.VERIFY_MIN_REPORTS }}
+        run: |
+          umask 077
+          mkdir -p deploy-env
+          for d in API_DOMAIN USER_APP_DOMAIN PHARMACY_APP_DOMAIN ADMIN_DOMAIN; do
+            v=${!d}
+            if [ -n "$v" ] && ! [[ "$v" =~ ^[A-Za-z0-9.-]+$ ]]; then
+              echo "::error::$d must be a bare hostname like app.example.com."; exit 1
+            fi
+          done
+          # Derive public URLs + CORS from the domains when HTTPS is configured.
+          if [ -n "$API_DOMAIN" ]; then
+            PUBLIC_API_BASE="https://$API_DOMAIN"
+            PUBLIC_BASE_URL="https://$API_DOMAIN"
+          else
+            PUBLIC_API_BASE="http://localhost:8080"
+            PUBLIC_BASE_URL=""
+          fi
+          CORS_ORIGINS=$(printf '%s' \
+            "${USER_APP_DOMAIN:+https://$USER_APP_DOMAIN,}" \
+            "${PHARMACY_APP_DOMAIN:+https://$PHARMACY_APP_DOMAIN,}" \
+            "${ADMIN_DOMAIN:+https://$ADMIN_DOMAIN}")
+          CORS_ORIGINS=${CORS_ORIGINS%,}
+          [ -z "$CORS_ORIGINS" ] && CORS_ORIGINS="http://localhost:3000,http://localhost:3001,http://localhost:3002"
+
+          emit() { # emit NAME VALUE (skips empty), KEY='value' for docker compose
+            local v="$2"
+            [ -z "$v" ] && return 0
+            if [[ "$v" == *"'"* || "$v" == *$'\n'* ]]; then
+              echo "::error::$1 must not contain a single quote or newline."; exit 1
+            fi
+            printf "%s='%s'\n" "$1" "$v" >> deploy-env/.env
+          }
+          emit JWT_SECRET "$JWT_SECRET"
+          emit POSTGRES_USER "$POSTGRES_USER"
+          emit POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
+          emit POSTGRES_DB "$POSTGRES_DB"
+          emit ADMIN_EMAIL "$ADMIN_EMAIL"
+          emit ADMIN_PASSWORD "$ADMIN_PASSWORD"
+          emit USER_BOT_TOKEN "$USER_BOT_TOKEN"
+          emit PHARMACY_BOT_TOKEN "$PHARMACY_BOT_TOKEN"
+          emit PUBLIC_BASE_URL "$PUBLIC_BASE_URL"
+          emit CHAPA_SECRET_KEY "$CHAPA_SECRET_KEY"
+          emit TELEBIRR_APP_ID "$TELEBIRR_APP_ID"
+          emit TELEBIRR_APP_KEY "$TELEBIRR_APP_KEY"
+          emit VERIFY_AUTOHIDE_HOURS "$VERIFY_AUTOHIDE_HOURS"
+          emit VERIFY_MIN_REPORTS "$VERIFY_MIN_REPORTS"
+          emit PUBLIC_API_BASE "$PUBLIC_API_BASE"
+          emit CORS_ORIGINS "$CORS_ORIGINS"
+          emit API_DOMAIN "$API_DOMAIN"
+          emit USER_APP_DOMAIN "$USER_APP_DOMAIN"
+          emit PHARMACY_APP_DOMAIN "$PHARMACY_APP_DOMAIN"
+          emit ADMIN_DOMAIN "$ADMIN_DOMAIN"
+          # Keep published ports local; Caddy fronts the internet.
+          emit BIND "127.0.0.1"
+
+      - name: Copy code to the server
+        run: |
+          ssh deploy "mkdir -p '$DEPLOY_PATH'"
+          rsync -az --delete \
+            --exclude .git/ --exclude node_modules/ --exclude .next/ \
+            --exclude .env --exclude deploy-env/ \
+            ./ "deploy:$DEPLOY_PATH/"
+          rsync -z --chmod=F600 deploy-env/.env "deploy:$DEPLOY_PATH/.env"
+
+      - name: Back up the database
+        run: |
+          ssh deploy "cd '$DEPLOY_PATH' && bash -s" <<'EOF'
+          set -eo pipefail
+          if [ -z "$(docker compose ps -q --status running db 2>/dev/null)" ]; then
+            echo "The database is not running yet; nothing to back up."; exit 0
+          fi
+          mkdir -p backups
+          name="backups/pharmacy-$(date -u +%Y%m%dT%H%M%SZ).dump"
+          docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$name"
+          echo "Saved $name ($(du -h "$name" | cut -f1))"
+          ls -1t backups/pharmacy-*.dump | tail -n +15 | xargs -r rm --
+          EOF
+
+      - name: Build and start
+        run: |
+          profile=""
+          [ -n "$API_DOMAIN" ] && profile="--profile https"
+          ssh deploy "cd '$DEPLOY_PATH' && docker compose $profile up -d --build --remove-orphans && docker image prune -f"
+
+      - name: Health check
+        run: |
+          ssh deploy "cd '$DEPLOY_PATH' && docker compose ps"
+          for i in $(seq 30); do
+            if ssh deploy "cd '$DEPLOY_PATH' && docker compose exec -T backend wget -qO- http://127.0.0.1:8080/healthz" 2>/dev/null | grep -q ok; then
+              echo "Backend healthy; migrations applied."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Backend did not become healthy."
+          ssh deploy "cd '$DEPLOY_PATH' && docker compose logs --tail 80 backend && docker compose logs --tail 20 db"
+          exit 1
+
+      - name: Remove key and env files from the runner
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key deploy-env

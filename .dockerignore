@@ -1,0 +1,22 @@
+# Keep the Docker build context small. Each Next.js image runs its own
+# `pnpm install`, so local installs and build output must not be copied in.
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/out
+
+.git
+.github
+.env
+.env.*
+*.log
+
+# Backend build artifacts (the backend image builds from ./backend separately)
+backend/bin
+backend/tmp
+
+# Editor / OS
+.DS_Store
+.idea
+.vscode

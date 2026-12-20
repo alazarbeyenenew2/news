@@ -1,47 +1,131 @@
+# Medicine Finder — full stack in Docker.
+#
+# Mirrors the previous project's pattern: Docker Compose, an optional Caddy
+# HTTPS reverse proxy, and deployment over SSH by .github/workflows/deploy.yml
+# (which writes .env on the server from GitHub secrets/variables).
+#
+# Local run:
+#   cp .env.example .env          # fill it in
+#   docker compose up -d --build                 # db + backend + 3 apps (HTTP on 127.0.0.1)
+#   docker compose --profile https up -d --build # also serve everything over HTTPS via Caddy
+#
+# Published app/backend ports bind to 127.0.0.1 by default (set BIND=0.0.0.0 to
+# expose directly). In production prefer the Caddy profile and keep them local.
+
 services:
   db:
     image: postgis/postgis:16-3.4
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-pharmacy}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pharmacy}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-pharmacy}
-    ports:
-      # Override DB_PORT if 5432 is already taken on your host.
-      - "${DB_PORT:-5432}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pg-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pharmacy}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
   backend:
     build: ./backend
+    image: medicine-finder-backend:latest
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-pharmacy}:${POSTGRES_PASSWORD:-pharmacy}@db:5432/${POSTGRES_DB:-pharmacy}?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pharmacy}?sslmode=disable
       HTTP_ADDR: ":8080"
-      JWT_SECRET: ${JWT_SECRET:-change-me}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:3002}
       USER_BOT_TOKEN: ${USER_BOT_TOKEN:-}
       PHARMACY_BOT_TOKEN: ${PHARMACY_BOT_TOKEN:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       VERIFY_AUTOHIDE_HOURS: ${VERIFY_AUTOHIDE_HOURS:-24}
       VERIFY_MIN_REPORTS: ${VERIFY_MIN_REPORTS:-2}
     ports:
-      - "8080:8080"
-    profiles: ["full"]
+      - "${BIND:-127.0.0.1}:${API_PORT:-8080}:8080"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
-  # Optional self-hosted routing engine. Provide an Ethiopia OSM extract first:
-  #   mkdir -p osrm && curl -L -o osrm/data.osm.pbf https://download.geofabrik.de/africa/ethiopia-latest.osm.pbf
-  # osrm:
-  #   image: osrm/osrm-backend
-  #   ... (see README)
+  user-app:
+    build:
+      context: .
+      dockerfile: apps/user-app/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE: ${PUBLIC_API_BASE:-http://localhost:8080}
+        NEXT_PUBLIC_TILE_URL: ${NEXT_PUBLIC_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+        NEXT_PUBLIC_OSRM_URL: ${NEXT_PUBLIC_OSRM_URL:-https://router.project-osrm.org}
+    image: medicine-finder-user-app:latest
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "${BIND:-127.0.0.1}:${USER_APP_PORT:-3001}:3000"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  pharmacy-app:
+    build:
+      context: .
+      dockerfile: apps/pharmacy-app/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE: ${PUBLIC_API_BASE:-http://localhost:8080}
+        NEXT_PUBLIC_TILE_URL: ${NEXT_PUBLIC_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+    image: medicine-finder-pharmacy-app:latest
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "${BIND:-127.0.0.1}:${PHARMACY_APP_PORT:-3002}:3000"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE: ${PUBLIC_API_BASE:-http://localhost:8080}
+    image: medicine-finder-admin:latest
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "${BIND:-127.0.0.1}:${ADMIN_PORT:-3000}:3000"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Optional HTTPS reverse proxy with automatic certificates. Needs the four
+  # *_DOMAIN vars in .env and their DNS pointing here (ports 80/443 open).
+  caddy:
+    image: caddy:2.8-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [backend, user-app, pharmacy-app, admin]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-api.localhost}
+      USER_APP_DOMAIN: ${USER_APP_DOMAIN:-app.localhost}
+      PHARMACY_APP_DOMAIN: ${PHARMACY_APP_DOMAIN:-pharmacy.localhost}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
 
 volumes:
-  pgdata:
+  pg-data:
+  caddy-data:
+  caddy-config:

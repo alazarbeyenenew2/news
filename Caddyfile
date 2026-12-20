@@ -1,0 +1,26 @@
+# Reverse proxy for the Medicine Finder stack. Each service gets its own
+# hostname; Caddy obtains certificates automatically (Let's Encrypt for real
+# domains, its internal CA for *.localhost).
+#
+# Set API_DOMAIN / USER_APP_DOMAIN / PHARMACY_APP_DOMAIN / ADMIN_DOMAIN in .env.
+# The two Mini Apps each need their own HTTPS URL to register with BotFather.
+
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy backend:8080
+}
+
+{$USER_APP_DOMAIN} {
+	encode gzip
+	reverse_proxy user-app:3000
+}
+
+{$PHARMACY_APP_DOMAIN} {
+	encode gzip
+	reverse_proxy pharmacy-app:3000
+}
+
+{$ADMIN_DOMAIN} {
+	encode gzip
+	reverse_proxy admin:3000
+}
