@@ -27,10 +27,10 @@ interface Props {
   className?: string;
 }
 
-// CARTO Voyager raster basemap — clean, labelled, Google-Maps-like, no API key.
+// OpenStreetMap standard tiles — free and open source, no API key.
 const TILE_URL =
   process.env.NEXT_PUBLIC_TILE_URL ||
-  "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
+  "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 function userEl(searching?: boolean): HTMLDivElement {
   const el = document.createElement("div");
@@ -93,7 +93,7 @@ export function Map({
             type: "raster",
             tiles: [TILE_URL],
             tileSize: 256,
-            attribution: "© OpenStreetMap, © CARTO",
+            attribution: "© OpenStreetMap contributors",
           },
         },
         layers: [{ id: "osm", type: "raster", source: "osm" }],
