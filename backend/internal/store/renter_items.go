@@ -2,9 +2,21 @@ package store
 
 import (
 	"context"
+	"errors"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/medicine-finder/backend/internal/domain"
 )
+
+// MaxItemPhotos caps how many photos an item may have.
+const MaxItemPhotos = 8
+
+// MaxItemEdits is how many times an item may be edited before the owner must
+// delete it and post again.
+const MaxItemEdits = 3
+
+// ErrEditLimit is returned when an item has already been edited MaxItemEdits times.
+var ErrEditLimit = errors.New("edit limit reached; delete and repost")
 
 // ItemInput is the renter-supplied data for creating/updating an item.
 type ItemInput struct {
@@ -72,14 +84,57 @@ func (s *Store) CreateItem(ctx context.Context, shopID string, in ItemInput) (*d
 		Scan(&itemID); err != nil {
 		return nil, err
 	}
-	for k, url := range in.Photos {
+	sort := 0
+	for _, url := range in.Photos {
 		if url == "" {
 			continue
 		}
+		if sort >= MaxItemPhotos {
+			break
+		}
 		if _, err := s.pool.Exec(ctx,
-			`INSERT INTO item_photos (item_id, url, sort) VALUES ($1,$2,$3)`, itemID, url, k); err != nil {
+			`INSERT INTO item_photos (item_id, url, sort) VALUES ($1,$2,$3)`, itemID, url, sort); err != nil {
 			return nil, err
 		}
+		sort++
+	}
+	return s.GetItem(ctx, itemID, "")
+}
+
+// UpdateItem edits an item's text/details only — photos are never changed here.
+// It is allowed at most MaxItemEdits times; after that it returns ErrEditLimit
+// and the owner must delete and repost.
+func (s *Store) UpdateItem(ctx context.Context, shopID, itemID string, in ItemInput) (*domain.Item, error) {
+	var editCount int
+	err := s.pool.QueryRow(ctx,
+		`SELECT edit_count FROM items WHERE id=$1 AND shop_id=$2`, itemID, shopID).Scan(&editCount)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if editCount >= MaxItemEdits {
+		return nil, ErrEditLimit
+	}
+	var catID any
+	if in.CategoryID != "" {
+		catID = in.CategoryID
+	}
+	meas := measurementsJSON(in.Chest, in.Waist, in.Length)
+	ct, err := s.pool.Exec(ctx, `
+		UPDATE items SET category_id=$3, name=$4, name_am=$5, description=$6, occasion=$7, color=$8,
+		                 fabric=$9, condition=$10, size=$11, measurements=$12, price_per_day=$13,
+		                 deposit=$14, edit_count=edit_count+1, updated_at=now()
+		WHERE id=$1 AND shop_id=$2 AND edit_count < $15`,
+		itemID, shopID, catID, in.Name, nz(in.NameAm), nz(in.Description), nz(in.Occasion), nz(in.Color),
+		nz(in.Fabric), nz(in.Condition), nz(in.Size), meas, nf(in.PricePerDay), nf(in.Deposit), MaxItemEdits)
+	if err != nil {
+		return nil, err
+	}
+	if ct.RowsAffected() == 0 {
+		// Row exists (checked above) but edit_count reached the cap meanwhile.
+		return nil, ErrEditLimit
 	}
 	return s.GetItem(ctx, itemID, "")
 }

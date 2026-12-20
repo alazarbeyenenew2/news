@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { mediaUrl } from "@medicine-finder/shared";
 
 export function Spinner({ label }: { label?: string }) {
   return (
@@ -151,7 +152,7 @@ export function Img({
       {!loaded && <div className="shimmer absolute inset-0" />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        src={mediaUrl(src)}
         alt={alt}
         loading="lazy"
         onLoad={() => setLoaded(true)}

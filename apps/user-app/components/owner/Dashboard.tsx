@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { type Item, priceLabel } from "@medicine-finder/shared";
+import { type Item, priceLabel, MAX_ITEM_EDITS } from "@medicine-finder/shared";
 import { useRenter } from "@/lib/renter-provider";
 import { Header, Img, Spinner } from "@/components/ui";
 import { NewItemSheet } from "@/components/owner/NewItemSheet";
+import { EditItemSheet } from "@/components/owner/EditItemSheet";
 
 const STATUSES = ["available", "reserved", "rented", "cleaning", "repair", "hidden"];
 
@@ -13,6 +14,7 @@ export function Dashboard() {
   const { api, shop } = useRenter();
   const [items, setItems] = useState<Item[] | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Item | null>(null);
 
   const load = useCallback(() => {
     api.get<{ items: Item[] }>("/api/renter/items").then((d) => setItems(d.items)).catch(() => setItems([]));
@@ -96,6 +98,13 @@ export function Dashboard() {
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>
+                    {it.edit_count < MAX_ITEM_EDITS ? (
+                      <button onClick={() => setEditing(it)} className="text-xs font-medium text-brand">
+                        Edit
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-stone-400">Edited {MAX_ITEM_EDITS}×</span>
+                    )}
                     <button onClick={() => remove(it.id)} className="text-xs font-medium text-red-500">
                       Delete
                     </button>
@@ -112,6 +121,17 @@ export function Dashboard() {
           onClose={() => setAdding(false)}
           onCreated={() => {
             setAdding(false);
+            load();
+          }}
+        />
+      )}
+
+      {editing && (
+        <EditItemSheet
+          item={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
             load();
           }}
         />

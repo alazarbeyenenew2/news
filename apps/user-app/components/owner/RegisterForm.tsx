@@ -5,6 +5,7 @@ import { useRenter } from "@/lib/renter-provider";
 import { getCurrentLocation, LatLng } from "@/lib/geo";
 import { Map, MapMarker } from "@/components/Map";
 import { Header, Button } from "@/components/ui";
+import { PhotoUploader } from "@/components/owner/PhotoUploader";
 
 export function RegisterForm() {
   const { register, superOwner } = useRenter();
@@ -12,7 +13,8 @@ export function RegisterForm() {
   const [ownerName, setOwnerName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  const [logo, setLogo] = useState("");
+  const [logo, setLogo] = useState<string[]>([]);
+  const [gallery, setGallery] = useState<string[]>([]);
   const [loc, setLoc] = useState<LatLng | null>(null);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -34,7 +36,8 @@ export function RegisterForm() {
         owner_name: ownerName.trim() || undefined,
         phone: phone.trim() || undefined,
         address: address.trim() || undefined,
-        logo_url: logo.trim() || undefined,
+        logo_url: logo[0] || undefined,
+        photos: gallery,
         lat: loc?.lat,
         lng: loc?.lng,
       });
@@ -61,7 +64,16 @@ export function RegisterForm() {
         <Field label="Owner name" value={ownerName} onChange={setOwnerName} placeholder="Your name" />
         <Field label="Phone" value={phone} onChange={setPhone} placeholder="+2519…" type="tel" />
         <Field label="Address" value={address} onChange={setAddress} placeholder="Bole, near Edna Mall" />
-        <Field label="Logo image URL (optional)" value={logo} onChange={setLogo} placeholder="https://…" />
+
+        <PhotoUploader value={logo} onChange={setLogo} kind="logo" single label="Shop logo" />
+        <PhotoUploader
+          value={gallery}
+          onChange={setGallery}
+          kind="shop"
+          max={8}
+          label="Shop photos"
+          hint="Add photos of your storefront and samples so customers recognise you."
+        />
 
         <div>
           <p className="mb-1.5 text-sm font-medium text-stone-600">Shop location — tap the map to set the pin</p>

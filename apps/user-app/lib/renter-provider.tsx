@@ -24,6 +24,7 @@ export interface RegisterShopInput {
   address?: string;
   logo_url?: string;
   banner_url?: string;
+  photos?: string[];
 }
 
 interface RenterCtx {

@@ -16,6 +16,50 @@ var (
 // MaxEthiopiaRadiusM caps nearby search to roughly Ethiopia's extent.
 const MaxEthiopiaRadiusM = 1_700_000 // ~1700 km
 
+// MaxShopPhotos caps a shop's gallery.
+const MaxShopPhotos = 8
+
+// loadShopPhotos returns a shop's gallery photo URLs in order.
+func (s *Store) loadShopPhotos(ctx context.Context, shopID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT url FROM shop_photos WHERE shop_id=$1 ORDER BY sort, id`, shopID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// ReplaceShopPhotos replaces a shop's gallery with the given URLs (capped).
+func (s *Store) ReplaceShopPhotos(ctx context.Context, shopID string, urls []string) error {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM shop_photos WHERE shop_id=$1`, shopID); err != nil {
+		return err
+	}
+	n := 0
+	for _, u := range urls {
+		if u == "" {
+			continue
+		}
+		if n >= MaxShopPhotos {
+			break
+		}
+		if _, err := s.pool.Exec(ctx,
+			`INSERT INTO shop_photos (shop_id, url, sort) VALUES ($1,$2,$3)`, shopID, u, n); err != nil {
+			return err
+		}
+		n++
+	}
+	return nil
+}
+
 const shopCols = `
 	id, owner_telegram_id, name, coalesce(owner_name,''), coalesce(phone,''),
 	ST_Y(location::geometry), ST_X(location::geometry), coalesce(address,''),
@@ -41,6 +85,7 @@ func (s *Store) GetShop(ctx context.Context, id string) (*domain.Shop, error) {
 		}
 		return nil, err
 	}
+	sh.Photos, _ = s.loadShopPhotos(ctx, sh.ID)
 	return sh, nil
 }
 
@@ -53,6 +98,7 @@ func (s *Store) GetShopByOwner(ctx context.Context, ownerTelegramID int64) (*dom
 		}
 		return nil, err
 	}
+	sh.Photos, _ = s.loadShopPhotos(ctx, sh.ID)
 	return sh, nil
 }
 
@@ -84,7 +130,8 @@ type ShopInput struct {
 	Address   string
 	LogoURL   string
 	BannerURL string
-	Approved  bool // create already-approved (super owners)
+	Photos    []string // gallery
+	Approved  bool     // create already-approved (super owners)
 }
 
 func (s *Store) CreateShop(ctx context.Context, ownerTelegramID int64, in ShopInput) (*domain.Shop, error) {
@@ -99,9 +146,19 @@ func (s *Store) CreateShop(ctx context.Context, ownerTelegramID int64, in ShopIn
 			     ELSE ST_SetSRID(ST_MakePoint($6,$5),4326)::geography END,
 			$7,$8,$9,$10,$11)
 		RETURNING ` + shopCols
-	return scanShop(s.pool.QueryRow(ctx, q,
+	sh, err := scanShop(s.pool.QueryRow(ctx, q,
 		ownerTelegramID, in.Name, nz(in.OwnerName), nz(in.Phone), in.Lat, in.Lng,
 		nz(in.Address), nz(in.LogoURL), nz(in.BannerURL), status, in.Approved))
+	if err != nil {
+		return nil, err
+	}
+	if len(in.Photos) > 0 {
+		if err := s.ReplaceShopPhotos(ctx, sh.ID, in.Photos); err != nil {
+			return nil, err
+		}
+		sh.Photos, _ = s.loadShopPhotos(ctx, sh.ID)
+	}
+	return sh, nil
 }
 
 // ApproveShopByOwner approves any pending shop belonging to an owner (used for

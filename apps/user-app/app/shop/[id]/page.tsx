@@ -48,6 +48,14 @@ export default function ShopPage() {
         )}
       </div>
 
+      {shop.photos && shop.photos.length > 0 && (
+        <div className="mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {shop.photos.map((p, i) => (
+            <Img key={p + i} src={p} alt={`${shop.name} photo ${i + 1}`} className="h-28 w-28 shrink-0 rounded-xl border border-stone-200" />
+          ))}
+        </div>
+      )}
+
       <div className="mt-5 px-4">
         <h2 className="mb-3 text-sm font-semibold text-ink">{items.length} items</h2>
         <div className="grid grid-cols-2 gap-3">

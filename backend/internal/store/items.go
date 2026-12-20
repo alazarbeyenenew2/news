@@ -17,7 +17,7 @@ const itemCols = `
 	it.id, it.shop_id, it.category_id, it.name, coalesce(it.name_am,''), coalesce(it.description,''),
 	coalesce(it.occasion,''), coalesce(it.color,''), coalesce(it.fabric,''), coalesce(it.condition,''),
 	coalesce(it.size,''), it.measurements, it.price_per_day, it.deposit, it.currency, it.status,
-	it.rating, it.rating_count, it.featured, it.created_at`
+	it.rating, it.rating_count, it.featured, it.created_at, it.edit_count`
 
 func scanItemRow(row pgx.Row, withShop bool) (*domain.Item, error) {
 	var (
@@ -32,7 +32,7 @@ func scanItemRow(row pgx.Row, withShop bool) (*domain.Item, error) {
 		&it.ID, &it.ShopID, &cat, &it.Name, &it.NameAm, &it.Description,
 		&it.Occasion, &it.Color, &it.Fabric, &it.Condition,
 		&it.Size, &meas, &it.PricePerDay, &it.Deposit, &it.Currency, &it.Status,
-		&it.Rating, &it.RatingCount, &it.Featured, &it.CreatedAt,
+		&it.Rating, &it.RatingCount, &it.Featured, &it.CreatedAt, &it.EditCount,
 	}
 	if withShop {
 		dst = append(dst, &sh.ID, &sh.Name, &sh.OwnerTelegramID, &slat, &slng,

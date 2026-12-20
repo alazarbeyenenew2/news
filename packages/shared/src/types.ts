@@ -175,6 +175,7 @@ export interface Shop {
   rating_count: number;
   status: ShopStatus;
   verified: boolean;
+  photos?: string[];
   created_at: string;
 }
 
@@ -213,12 +214,17 @@ export interface Item {
   rating: number;
   rating_count: number;
   featured: boolean;
+  edit_count: number;
   photos?: string[];
   shop?: Shop;
   category?: Category;
   wishlisted?: boolean;
   created_at: string;
 }
+
+// MAX_ITEM_EDITS mirrors the backend: an item may be edited this many times
+// before the owner must delete it and post again.
+export const MAX_ITEM_EDITS = 3;
 
 export interface Review {
   id: string;

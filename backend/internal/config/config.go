@@ -17,6 +17,9 @@ type Config struct {
 	PharmacyBotToken string
 	PublicBaseURL    string
 
+	// Directory where uploaded images are stored and served from /uploads.
+	UploadDir string
+
 	// Bootstrap admin: if set and no admin exists, one is created on boot.
 	AdminEmail    string
 	AdminPassword string
@@ -45,6 +48,7 @@ func Load() Config {
 		UserBotToken:        env("USER_BOT_TOKEN", ""),
 		PharmacyBotToken:    env("PHARMACY_BOT_TOKEN", ""),
 		PublicBaseURL:       env("PUBLIC_BASE_URL", ""),
+		UploadDir:           env("UPLOAD_DIR", "./uploads"),
 		AdminEmail:          env("ADMIN_EMAIL", ""),
 		AdminPassword:       env("ADMIN_PASSWORD", ""),
 		VerifyAutoHideHours: envInt("VERIFY_AUTOHIDE_HOURS", 24),

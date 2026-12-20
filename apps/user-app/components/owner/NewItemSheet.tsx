@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { type Category } from "@medicine-finder/shared";
 import { useRenter } from "@/lib/renter-provider";
 import { Button } from "@/components/ui";
+import { PhotoUploader } from "@/components/owner/PhotoUploader";
 
 export function NewItemSheet({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const { api } = useRenter();
@@ -21,8 +22,8 @@ export function NewItemSheet({ onClose, onCreated }: { onClose: () => void; onCr
     chest: "",
     waist: "",
     length: "",
-    photo: "",
   });
+  const [photos, setPhotos] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -56,7 +57,7 @@ export function NewItemSheet({ onClose, onCreated }: { onClose: () => void; onCr
         chest: num(f.chest),
         waist: num(f.waist),
         length: num(f.length),
-        photos: f.photo.trim() ? [f.photo.trim()] : [],
+        photos,
       });
       onCreated();
     } catch (e) {
@@ -95,7 +96,13 @@ export function NewItemSheet({ onClose, onCreated }: { onClose: () => void; onCr
             <Inp label="Waist (cm)" value={f.waist} onChange={set("waist")} type="number" />
             <Inp label="Length (cm)" value={f.length} onChange={set("length")} type="number" />
           </div>
-          <Inp label="Photo URL" value={f.photo} onChange={set("photo")} placeholder="https://…" />
+          <PhotoUploader
+            value={photos}
+            onChange={setPhotos}
+            max={8}
+            label="Photos"
+            hint="Upload up to 8 JP/PNG images — the first is the cover. Photos can't be changed after posting."
+          />
 
           {err && <p className="text-sm text-red-600">{err}</p>}
           <Button full onClick={submit} disabled={saving}>

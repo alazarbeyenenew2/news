@@ -57,6 +57,9 @@ services:
       SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
       SEED_PASSWORD: ${SEED_PASSWORD:-pharma1234}
       SUPER_OWNER_USERNAMES: ${SUPER_OWNER_USERNAMES:-alazarbeyene}
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
     ports:
       - "${BIND:-0.0.0.0}:${API_PORT:-8080}:8080"
     logging:
@@ -134,5 +137,6 @@ services:
 
 volumes:
   pg-data:
+  uploads:
   caddy-data:
   caddy-config:

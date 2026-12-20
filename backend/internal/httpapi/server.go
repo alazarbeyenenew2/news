@@ -46,6 +46,9 @@ func (s *Server) Router() http.Handler {
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 
+	// Uploaded images (public, read-only).
+	r.Get("/uploads/*", s.serveUploads)
+
 	r.Route("/api", func(r chi.Router) {
 		// ---- Customer Mini App (storefront) ----
 		r.Post("/auth/telegram", s.handleCustomerAuth)
@@ -69,8 +72,10 @@ func (s *Server) Router() http.Handler {
 			r.Use(s.requireRole(auth.RoleRenter))
 			r.Get("/renter/me", s.handleRenterMe)
 			r.Post("/renter", s.handleRenterRegister)
+			r.Post("/renter/upload", s.handleRenterUploadImage)
 			r.Get("/renter/items", s.handleRenterItems)
 			r.Post("/renter/items", s.handleRenterCreateItem)
+			r.Put("/renter/items/{id}", s.handleRenterUpdateItem)
 			r.Patch("/renter/items/{id}/status", s.handleRenterItemStatus)
 			r.Delete("/renter/items/{id}", s.handleRenterDeleteItem)
 		})

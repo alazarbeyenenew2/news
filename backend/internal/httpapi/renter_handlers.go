@@ -38,6 +38,7 @@ type registerShopReq struct {
 	Address   string   `json:"address"`
 	LogoURL   string   `json:"logo_url"`
 	BannerURL string   `json:"banner_url"`
+	Photos    []string `json:"photos"`
 }
 
 // POST /api/renter — register a shop (stays pending until admin approval).
@@ -59,7 +60,7 @@ func (s *Server) handleRenterRegister(w http.ResponseWriter, r *http.Request) {
 	sh, err := s.store.CreateShop(r.Context(), claims.TelegramID, store.ShopInput{
 		Name: req.Name, OwnerName: req.OwnerName, Phone: req.Phone,
 		Lat: req.Lat, Lng: req.Lng, Address: req.Address,
-		LogoURL: req.LogoURL, BannerURL: req.BannerURL,
+		LogoURL: req.LogoURL, BannerURL: req.BannerURL, Photos: req.Photos,
 		Approved: s.isSuperOwner(claims.Username),
 	})
 	if err != nil {
@@ -132,6 +133,41 @@ func (s *Server) handleRenterCreateItem(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+}
+
+// PUT /api/renter/items/{id} — edit an item's details (not its photos). Allowed
+// at most store.MaxItemEdits times; after that the owner must delete and repost.
+func (s *Server) handleRenterUpdateItem(w http.ResponseWriter, r *http.Request) {
+	sh, err := s.renterShop(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "register your shop first")
+		return
+	}
+	var req createItemReq
+	if err := decode(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if req.Name == "" {
+		writeErr(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	item, err := s.store.UpdateItem(r.Context(), sh.ID, chi.URLParam(r, "id"), store.ItemInput{
+		CategoryID: req.CategoryID, Name: req.Name, NameAm: req.NameAm, Description: req.Description,
+		Occasion: req.Occasion, Color: req.Color, Fabric: req.Fabric, Condition: req.Condition,
+		Size: req.Size, Chest: req.Chest, Waist: req.Waist, Length: req.Length,
+		PricePerDay: req.PricePerDay, Deposit: req.Deposit, // Photos intentionally omitted — not editable
+	})
+	switch err {
+	case nil:
+		writeJSON(w, http.StatusOK, map[string]any{"item": item})
+	case store.ErrEditLimit:
+		writeErr(w, http.StatusConflict, "You've edited this item 3 times. Please delete it and post it again to make more changes.")
+	case store.ErrNotFound:
+		writeErr(w, http.StatusNotFound, "item not found")
+	default:
+		serverError(w, "could not update item", err)
+	}
 }
 
 type statusReq struct {

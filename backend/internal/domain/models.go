@@ -48,6 +48,7 @@ type Shop struct {
 	RatingCount     int       `json:"rating_count"`
 	Status          string    `json:"status"`
 	Verified        bool      `json:"verified"`
+	Photos          []string  `json:"photos,omitempty"` // gallery (shop_photos)
 	CreatedAt       time.Time `json:"created_at"`
 }
 
@@ -80,6 +81,7 @@ type Item struct {
 	Rating       float64       `json:"rating"`
 	RatingCount  int           `json:"rating_count"`
 	Featured     bool          `json:"featured"`
+	EditCount    int           `json:"edit_count"`
 	Photos       []string      `json:"photos,omitempty"`
 	Shop         *Shop         `json:"shop,omitempty"`
 	Category     *Category     `json:"category,omitempty"`
