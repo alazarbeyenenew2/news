@@ -68,7 +68,7 @@ services:
       dockerfile: apps/user-app/Dockerfile
       args:
         NEXT_PUBLIC_API_BASE: ${PUBLIC_API_BASE:-http://localhost:8080}
-        NEXT_PUBLIC_TILE_URL: ${NEXT_PUBLIC_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+        NEXT_PUBLIC_TILE_URL: ${NEXT_PUBLIC_TILE_URL:-https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png}
         NEXT_PUBLIC_OSRM_URL: ${NEXT_PUBLIC_OSRM_URL:-https://router.project-osrm.org}
     image: medicine-finder-user-app:latest
     restart: unless-stopped
@@ -85,7 +85,7 @@ services:
       dockerfile: apps/pharmacy-app/Dockerfile
       args:
         NEXT_PUBLIC_API_BASE: ${PUBLIC_API_BASE:-http://localhost:8080}
-        NEXT_PUBLIC_TILE_URL: ${NEXT_PUBLIC_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+        NEXT_PUBLIC_TILE_URL: ${NEXT_PUBLIC_TILE_URL:-https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png}
     image: medicine-finder-pharmacy-app:latest
     restart: unless-stopped
     depends_on: [backend]

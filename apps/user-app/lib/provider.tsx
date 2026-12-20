@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -13,11 +14,15 @@ import {
   getInitData,
   tgReady,
 } from "@medicine-finder/shared";
+import { getCurrentLocation, LatLng } from "@/lib/geo";
 
 interface AppCtx {
   api: ApiClient;
   ready: boolean;
   error: string | null;
+  location: LatLng | null;
+  locating: boolean;
+  refreshLocation: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -26,9 +31,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const apiRef = useRef(new ApiClient(API_BASE, "mf_user_token"));
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [location, setLocation] = useState<LatLng | null>(null);
+  const [locating, setLocating] = useState(true);
 
+  const refreshLocation = useCallback(() => {
+    setLocating(true);
+    getCurrentLocation()
+      .then(setLocation)
+      .finally(() => setLocating(false));
+  }, []);
+
+  // Sign in and ask for the user's location as soon as the app launches, so
+  // the map is ready before they search.
   useEffect(() => {
     tgReady();
+    refreshLocation();
     const api = apiRef.current;
     (async () => {
       try {
@@ -41,10 +58,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setError(e instanceof Error ? e.message : "Sign-in failed");
       }
     })();
-  }, []);
+  }, [refreshLocation]);
 
   return (
-    <Ctx.Provider value={{ api: apiRef.current, ready, error }}>
+    <Ctx.Provider
+      value={{
+        api: apiRef.current,
+        ready,
+        error,
+        location,
+        locating,
+        refreshLocation,
+      }}
+    >
       {children}
     </Ctx.Provider>
   );

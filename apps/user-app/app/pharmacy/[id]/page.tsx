@@ -10,7 +10,7 @@ import {
   medicineLabel,
 } from "@medicine-finder/shared";
 import { useApp } from "@/lib/provider";
-import { getCurrentLocation, LatLng, DEFAULT_LOCATION } from "@/lib/geo";
+import { DEFAULT_LOCATION } from "@/lib/geo";
 import { fetchRoute, externalDirectionsUrl, RouteResult } from "@/lib/osrm";
 import { Header, Spinner, OpenBadge } from "@/components/ui";
 import { Map } from "@/components/Map";
@@ -24,17 +24,12 @@ interface DetailResponse {
 export default function PharmacyPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { api, ready } = useApp();
+  const { api, ready, location: loc } = useApp();
 
   const [data, setData] = useState<DetailResponse | null>(null);
-  const [loc, setLoc] = useState<LatLng | null>(null);
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [reported, setReported] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getCurrentLocation().then(setLoc);
-  }, []);
 
   useEffect(() => {
     if (!ready) return;

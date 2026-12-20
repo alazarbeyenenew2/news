@@ -27,9 +27,10 @@ interface Props {
   className?: string;
 }
 
+// CARTO Voyager raster basemap — clean, labelled, Google-Maps-like, no API key.
 const TILE_URL =
   process.env.NEXT_PUBLIC_TILE_URL ||
-  "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
 
 function userEl(searching?: boolean): HTMLDivElement {
   const el = document.createElement("div");
@@ -92,7 +93,7 @@ export function Map({
             type: "raster",
             tiles: [TILE_URL],
             tileSize: 256,
-            attribution: "© OpenStreetMap contributors",
+            attribution: "© OpenStreetMap, © CARTO",
           },
         },
         layers: [{ id: "osm", type: "raster", source: "osm" }],
@@ -169,15 +170,25 @@ export function Map({
         if (src) src.setData(route);
         else {
           map.addSource("route", { type: "geojson", data: route });
+          // White casing under a Google-blue route line.
+          map.addLayer({
+            id: "route-casing",
+            type: "line",
+            source: "route",
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 },
+          });
           map.addLayer({
             id: "route",
             type: "line",
             source: "route",
-            paint: { "line-color": "#0ea5a3", "line-width": 5 },
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": "#1a73e8", "line-width": 5.5 },
           });
         }
       } else if (src) {
         if (map.getLayer("route")) map.removeLayer("route");
+        if (map.getLayer("route-casing")) map.removeLayer("route-casing");
         map.removeSource("route");
       }
     };
