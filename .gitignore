@@ -1,0 +1,25 @@
+# Env
+.env
+.env.local
+*.env
+
+# Go
+backend/bin/
+backend/tmp/
+*.out
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

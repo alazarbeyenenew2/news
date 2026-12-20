@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pharmacy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pharmacy}
+      POSTGRES_DB: ${POSTGRES_DB:-pharmacy}
+    ports:
+      # Override DB_PORT if 5432 is already taken on your host.
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pharmacy}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-pharmacy}:${POSTGRES_PASSWORD:-pharmacy}@db:5432/${POSTGRES_DB:-pharmacy}?sslmode=disable
+      HTTP_ADDR: ":8080"
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:3002}
+      USER_BOT_TOKEN: ${USER_BOT_TOKEN:-}
+      PHARMACY_BOT_TOKEN: ${PHARMACY_BOT_TOKEN:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      VERIFY_AUTOHIDE_HOURS: ${VERIFY_AUTOHIDE_HOURS:-24}
+      VERIFY_MIN_REPORTS: ${VERIFY_MIN_REPORTS:-2}
+    ports:
+      - "8080:8080"
+    profiles: ["full"]
+
+  # Optional self-hosted routing engine. Provide an Ethiopia OSM extract first:
+  #   mkdir -p osrm && curl -L -o osrm/data.osm.pbf https://download.geofabrik.de/africa/ethiopia-latest.osm.pbf
+  # osrm:
+  #   image: osrm/osrm-backend
+  #   ... (see README)
+
+volumes:
+  pgdata:

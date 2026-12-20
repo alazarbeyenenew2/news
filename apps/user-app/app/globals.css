@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --tg-bg: #ffffff;
+  --tg-text: #0f172a;
+}
+
+html,
+body {
+  background: var(--tg-bg);
+  color: var(--tg-text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* MapLibre controls inherit the app font */
+.maplibregl-map {
+  font-family: inherit;
+}
