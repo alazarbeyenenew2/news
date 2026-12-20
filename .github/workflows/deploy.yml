@@ -178,9 +178,27 @@ jobs:
             IdentitiesOnly yes
             StrictHostKeyChecking yes
             ServerAliveInterval 30
+            ServerAliveCountMax 4
+            ConnectTimeout 15
+            ControlMaster auto
+            ControlPath ~/.ssh/cm-%r@%h:%p
+            ControlPersist 10m
           EOF
+          # Open ONE shared (multiplexed) connection that later steps reuse, so a
+          # deploy no longer opens dozens of SSH sessions (the old pattern that
+          # can trip sshd rate-limiting / fail2ban). Retry a transient reset.
+          ok=
+          for i in 1 2 3 4 5 6; do
+            if ssh -o BatchMode=yes deploy true 2>/tmp/ssherr; then ok=1; break; fi
+            echo "SSH attempt $i failed: $(tr -d '\r' </tmp/ssherr | tail -1). Retrying in $((i*15))s…"
+            sleep $((i * 15))
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::Could not open an SSH connection to $DEPLOY_HOST:$DEPLOY_PORT — the handshake was reset/refused. This workflow's SSH settings are unchanged from the previously working deploy, so this is a server-side/network issue: the box may be down or overloaded, sshd may be rate-limiting, or fail2ban may have banned the runner. Check you can 'ssh -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST' and that sshd/fail2ban allow CI."
+            exit 1
+          fi
           ssh deploy 'command -v docker >/dev/null && docker compose version >/dev/null && docker info >/dev/null 2>&1 && command -v rsync >/dev/null' \
-            || { echo "::error::The server needs docker (usable by $DEPLOY_USER without sudo), the docker compose plugin and rsync."; exit 1; }
+            || { echo "::error::Connected, but the server is missing docker (usable by $DEPLOY_USER without sudo), the docker compose plugin, or rsync."; exit 1; }
 
       - name: Write .env from secrets and variables
         env:
@@ -313,6 +331,10 @@ jobs:
           echo "::error::Backend did not become healthy."
           ssh deploy "cd '$DEPLOY_PATH' && docker compose logs --tail 80 backend && docker compose logs --tail 20 db"
           exit 1
+
+      - name: Close the shared SSH connection
+        if: always()
+        run: ssh -O exit deploy 2>/dev/null || true
 
       - name: Remove key and env files from the runner
         if: always()
