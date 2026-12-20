@@ -60,6 +60,7 @@ func (s *Server) Router() http.Handler {
 
 		// ---- Pharmacy Mini App ----
 		r.Post("/pharmacy/auth/telegram", s.handlePharmacyAuth)
+		r.Post("/pharmacy/login", s.handlePharmacyLogin) // email/password (seeded/test accounts)
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireRole(auth.RolePharmacy))
 			r.Get("/pharmacy/me", s.handlePharmacyMe)

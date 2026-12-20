@@ -81,6 +81,41 @@ func (s *Server) handlePharmacyAuth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: ph})
 }
 
+type pharmacyLoginReq struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// POST /api/pharmacy/login — email/password sign-in for pharmacies that have a
+// login set (seeded/test accounts). Issues the same pharmacy-role token as the
+// Telegram flow, keyed to the pharmacy's owner Telegram id.
+func (s *Server) handlePharmacyLogin(w http.ResponseWriter, r *http.Request) {
+	var req pharmacyLoginReq
+	if err := decode(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ownerTG, hash, err := s.store.PharmacyLoginByEmail(r.Context(), req.Email)
+	if err == store.ErrNotFound {
+		writeErr(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	} else if err != nil {
+		writeErr(w, http.StatusInternalServerError, "login failed")
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
+		writeErr(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	}
+	token, err := s.jwt.Issue("", auth.RolePharmacy, ownerTG, sessionTTL)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not issue token")
+		return
+	}
+	ph, _ := s.store.GetPharmacyByOwner(r.Context(), ownerTG)
+	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: ph})
+}
+
 type adminLoginReq struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`

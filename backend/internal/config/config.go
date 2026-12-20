@@ -24,6 +24,11 @@ type Config struct {
 	// Stock-verification defaults (admin can override per-pharmacy later).
 	VerifyAutoHideHours int
 	VerifyMinReports    int
+
+	// Seed sample pharmacies + products on boot (testing only). Each seeded
+	// pharmacy gets an email/password login (shared SeedPassword).
+	SeedSampleData bool
+	SeedPassword   string
 }
 
 // Load reads configuration from the environment, applying sensible defaults.
@@ -40,7 +45,21 @@ func Load() Config {
 		AdminPassword:       env("ADMIN_PASSWORD", ""),
 		VerifyAutoHideHours: envInt("VERIFY_AUTOHIDE_HOURS", 24),
 		VerifyMinReports:    envInt("VERIFY_MIN_REPORTS", 2),
+		SeedSampleData:      envBool("SEED_SAMPLE_DATA", false),
+		SeedPassword:        env("SEED_PASSWORD", "pharma1234"),
 	}
+}
+
+func envBool(key string, def bool) bool {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "1", "true", "yes", "on":
+			return true
+		case "0", "false", "no", "off":
+			return false
+		}
+	}
+	return def
 }
 
 func env(key, def string) string {

@@ -39,6 +39,7 @@ func main() {
 
 	st := store.New(pool)
 	bootstrapAdmin(ctx, st, cfg)
+	seedSampleData(ctx, st, cfg)
 
 	jwtMgr := auth.NewManager(cfg.JWTSecret)
 	userBot := telegram.NewBot(cfg.UserBotToken)
@@ -97,4 +98,26 @@ func bootstrapAdmin(ctx context.Context, st *store.Store, cfg config.Config) {
 		return
 	}
 	log.Printf("bootstrapped admin: %s", cfg.AdminEmail)
+}
+
+// seedSampleData loads sample pharmacies, products and logins when
+// SEED_SAMPLE_DATA is enabled (testing only). Idempotent.
+func seedSampleData(ctx context.Context, st *store.Store, cfg config.Config) {
+	if !cfg.SeedSampleData {
+		return
+	}
+	// Long trial so seeded pharmacies stay listed throughout testing.
+	seeded, err := st.SeedSampleData(ctx, cfg.SeedPassword, 3650)
+	if err != nil {
+		log.Printf("seed sample data: %v", err)
+		return
+	}
+	if len(seeded) == 0 {
+		log.Printf("seed sample data: already present, skipping")
+		return
+	}
+	log.Printf("seeded %d sample pharmacies (login password: %q):", len(seeded), cfg.SeedPassword)
+	for _, p := range seeded {
+		log.Printf("  %-26s %s", p.Name, p.Email)
+	}
 }

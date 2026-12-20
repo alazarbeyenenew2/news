@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useApp } from "@/lib/provider";
 import { Spinner, StatusBadge } from "@/components/ui";
+import { PharmacyLogin } from "@/components/PharmacyLogin";
 import { RegistrationForm } from "@/components/RegistrationForm";
 import { ProductsTab } from "@/components/ProductsTab";
 import { SubscriptionTab } from "@/components/SubscriptionTab";
@@ -10,8 +11,10 @@ import { SubscriptionTab } from "@/components/SubscriptionTab";
 type Tab = "products" | "subscription";
 
 export default function PharmacyHome() {
-  const { ready, error, registered, pharmacy } = useApp();
+  const { ready, error, needsLogin, registered, pharmacy, logout } = useApp();
   const [tab, setTab] = useState<Tab>("products");
+
+  if (needsLogin && !ready) return <PharmacyLogin />;
 
   if (error)
     return (
@@ -36,6 +39,12 @@ export default function PharmacyHome() {
                 {pharmacy?.name}
               </h1>
               {pharmacy && <StatusBadge status={pharmacy.status} />}
+              <button
+                onClick={logout}
+                className="ml-auto text-xs font-medium text-slate-400 hover:text-slate-600"
+              >
+                Sign out
+              </button>
             </div>
             {pharmacy?.status === "pending" && (
               <p className="mt-1 text-sm text-amber-600">
