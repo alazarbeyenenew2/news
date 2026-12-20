@@ -6,11 +6,15 @@
 #
 # Local run:
 #   cp .env.example .env          # fill it in
-#   docker compose up -d --build                 # db + backend + 3 apps (HTTP on 127.0.0.1)
+#   docker compose up -d --build                 # db + backend + 3 apps (HTTP on all interfaces)
 #   docker compose --profile https up -d --build # also serve everything over HTTPS via Caddy
 #
-# Published app/backend ports bind to 127.0.0.1 by default (set BIND=0.0.0.0 to
-# expose directly). In production prefer the Caddy profile and keep them local.
+# Published app/backend ports bind to 0.0.0.0 by default, so the backend (8080)
+# and the three apps (3000-3002) are reachable from outside the host. Set
+# BIND=127.0.0.1 to keep them local (e.g. when fronting them with the Caddy
+# profile). Note: Telegram Mini Apps require HTTPS — plain host:port works for
+# testing and direct access, but use the https profile (or a TLS proxy) for
+# real Mini App URLs.
 
 services:
   db:
@@ -51,7 +55,7 @@ services:
       VERIFY_AUTOHIDE_HOURS: ${VERIFY_AUTOHIDE_HOURS:-24}
       VERIFY_MIN_REPORTS: ${VERIFY_MIN_REPORTS:-2}
     ports:
-      - "${BIND:-127.0.0.1}:${API_PORT:-8080}:8080"
+      - "${BIND:-0.0.0.0}:${API_PORT:-8080}:8080"
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -68,7 +72,7 @@ services:
     restart: unless-stopped
     depends_on: [backend]
     ports:
-      - "${BIND:-127.0.0.1}:${USER_APP_PORT:-3001}:3000"
+      - "${BIND:-0.0.0.0}:${USER_APP_PORT:-3001}:3000"
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -84,7 +88,7 @@ services:
     restart: unless-stopped
     depends_on: [backend]
     ports:
-      - "${BIND:-127.0.0.1}:${PHARMACY_APP_PORT:-3002}:3000"
+      - "${BIND:-0.0.0.0}:${PHARMACY_APP_PORT:-3002}:3000"
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -99,7 +103,7 @@ services:
     restart: unless-stopped
     depends_on: [backend]
     ports:
-      - "${BIND:-127.0.0.1}:${ADMIN_PORT:-3000}:3000"
+      - "${BIND:-0.0.0.0}:${ADMIN_PORT:-3000}:3000"
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

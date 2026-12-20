@@ -209,15 +209,15 @@ jobs:
           if [ -n "$API_DOMAIN" ]; then
             PUBLIC_API_BASE="https://$API_DOMAIN"; PUBLIC_BASE_URL="https://$API_DOMAIN"
           else
-            echo "::warning::No API_DOMAIN set; the deployed apps will be built to call http://localhost:8080 and the browser won't reach the API. Set the *_DOMAIN variables for a real deployment."
-            PUBLIC_API_BASE="http://localhost:8080"; PUBLIC_BASE_URL=""
+            echo "::warning::No API_DOMAIN set; publishing ports on all interfaces and building the apps to call http://$DEPLOY_HOST:8080. Telegram Mini Apps require HTTPS, so set the *_DOMAIN variables to serve via Caddy/TLS before using these as real Mini App URLs. Also make sure the server firewall/security group allows ports 8080 and 3000-3002."
+            PUBLIC_API_BASE="http://$DEPLOY_HOST:8080"; PUBLIC_BASE_URL=""
           fi
           CORS_ORIGINS=$(printf '%s' \
             "${USER_APP_DOMAIN:+https://$USER_APP_DOMAIN,}" \
             "${PHARMACY_APP_DOMAIN:+https://$PHARMACY_APP_DOMAIN,}" \
             "${ADMIN_DOMAIN:+https://$ADMIN_DOMAIN}")
           CORS_ORIGINS=${CORS_ORIGINS%,}
-          [ -z "$CORS_ORIGINS" ] && CORS_ORIGINS="http://localhost:3000,http://localhost:3001,http://localhost:3002"
+          [ -z "$CORS_ORIGINS" ] && CORS_ORIGINS="http://$DEPLOY_HOST:3000,http://$DEPLOY_HOST:3001,http://$DEPLOY_HOST:3002"
 
           emit() {
             local v="$2"
@@ -247,7 +247,7 @@ jobs:
           emit USER_APP_DOMAIN "$USER_APP_DOMAIN"
           emit PHARMACY_APP_DOMAIN "$PHARMACY_APP_DOMAIN"
           emit ADMIN_DOMAIN "$ADMIN_DOMAIN"
-          emit BIND "127.0.0.1"
+          emit BIND "0.0.0.0"
 
       - name: Copy code to the server
         run: |
