@@ -194,3 +194,60 @@ func (s *Store) SetFlagged(ctx context.Context, id string, flagged bool) error {
 	_, err := s.pool.Exec(ctx, `UPDATE pharmacies SET flagged=$2, updated_at=now() WHERE id=$1`, id, flagged)
 	return err
 }
+
+// ListPharmaciesNearby returns listed pharmacies within radiusM of a point,
+// nearest first, each with distance, open state and visible-product count. Used
+// to show all pharmacies around the user on the map (Uber-style), regardless of
+// any specific medicine.
+func (s *Store) ListPharmaciesNearby(ctx context.Context, lat, lng, radiusM float64, limit int) ([]domain.NearbyPharmacy, error) {
+	if radiusM <= 0 {
+		radiusM = 5000
+	}
+	if radiusM > MaxEthiopiaRadiusM {
+		radiusM = MaxEthiopiaRadiusM
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 60
+	}
+	q := `
+		SELECT ` + pharmacyCols + `,
+		       ST_Distance(ph.location, ST_SetSRID(ST_MakePoint($2,$1),4326)::geography) AS distance_m,
+		       (SELECT count(*) FROM products p
+		        WHERE p.pharmacy_id = ph.id AND p.is_active AND NOT p.auto_hidden) AS product_count
+		FROM pharmacies ph
+		WHERE ph.is_listed AND ph.location IS NOT NULL
+		  AND ST_DWithin(ph.location, ST_SetSRID(ST_MakePoint($2,$1),4326)::geography, $3)
+		ORDER BY distance_m ASC
+		LIMIT $4`
+	rows, err := s.pool.Query(ctx, q, lat, lng, radiusM, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []domain.NearbyPharmacy{}
+	for rows.Next() {
+		var p domain.Pharmacy
+		var plat, plng *float64
+		var oh []byte
+		var dist float64
+		var pcount int
+		if err := rows.Scan(&p.ID, &p.OwnerTelegramID, &p.Name, &p.OwnerName, &p.Phone,
+			&p.LicenseNumber, &p.LicensePhotoURL, &p.StorefrontPhotoURL,
+			&plat, &plng, &p.Address, &oh, &p.Status, &p.RejectionReason,
+			&p.IsListed, &p.Flagged, &p.CreatedAt, &dist, &pcount); err != nil {
+			return nil, err
+		}
+		p.Lat, p.Lng = plat, plng
+		if len(oh) > 0 {
+			_ = json.Unmarshal(oh, &p.OpeningHours)
+		}
+		out = append(out, domain.NearbyPharmacy{
+			Pharmacy:     p,
+			DistanceM:    dist,
+			IsOpen:       IsOpenNow(p.OpeningHours),
+			ProductCount: pcount,
+		})
+	}
+	return out, rows.Err()
+}

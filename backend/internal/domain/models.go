@@ -80,6 +80,15 @@ type SearchResult struct {
 	IsOpen    bool     `json:"is_open"`
 }
 
+// NearbyPharmacy is a listed pharmacy near the user, shown as a map pin for
+// context (independent of any specific medicine).
+type NearbyPharmacy struct {
+	Pharmacy     Pharmacy `json:"pharmacy"`
+	DistanceM    float64  `json:"distance_m"`
+	IsOpen       bool     `json:"is_open"`
+	ProductCount int      `json:"product_count"`
+}
+
 type Subscription struct {
 	ID               string     `json:"id"`
 	PharmacyID       string     `json:"pharmacy_id"`

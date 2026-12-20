@@ -52,6 +52,7 @@ func (s *Server) Router() http.Handler {
 		r.Post("/auth/telegram", s.handleUserAuth)
 		r.Get("/medicines/search", s.handleMedicineSearch)
 		r.Get("/search", s.handleNearbySearch)
+		r.Get("/pharmacies/nearby", s.handleNearbyPharmacies)
 		r.Get("/pharmacies/{id}", s.handlePharmacyPublic)
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireRole(auth.RoleUser))

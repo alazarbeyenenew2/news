@@ -88,6 +88,30 @@ func (s *Server) handleNearbySearch(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GET /api/pharmacies/nearby?lat=&lng=&radius=&limit= — all listed pharmacies
+// around the user, for the map view (independent of any medicine).
+func (s *Server) handleNearbyPharmacies(w http.ResponseWriter, r *http.Request) {
+	qp := r.URL.Query()
+	lat, errLat := strconv.ParseFloat(qp.Get("lat"), 64)
+	lng, errLng := strconv.ParseFloat(qp.Get("lng"), 64)
+	if errLat != nil || errLng != nil {
+		writeErr(w, http.StatusBadRequest, "lat and lng are required")
+		return
+	}
+	radius, _ := strconv.ParseFloat(qp.Get("radius"), 64)
+	limit, _ := strconv.Atoi(qp.Get("limit"))
+
+	pharmacies, err := s.store.ListPharmaciesNearby(r.Context(), lat, lng, radius, limit)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "lookup failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"pharmacies": pharmacies,
+		"count":      len(pharmacies),
+	})
+}
+
 // GET /api/pharmacies/{id} — public pharmacy detail with its visible products.
 func (s *Server) handlePharmacyPublic(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")

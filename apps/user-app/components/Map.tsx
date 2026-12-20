@@ -10,6 +10,9 @@ export interface MapMarker {
   lng: number;
   label?: string;
   active?: boolean;
+  kind?: "match" | "context";
+  price?: string; // short price label for match pins, e.g. "ETB 60"
+  isOpen?: boolean;
 }
 
 interface Props {
@@ -18,6 +21,9 @@ interface Props {
   markers?: MapMarker[];
   route?: GeoJSON.Feature<GeoJSON.LineString> | null;
   onMarkerClick?: (id: string) => void;
+  selectedId?: string | null;
+  searching?: boolean; // show a radar pulse at the user location
+  fit?: boolean; // auto-fit bounds to markers (default true)
   className?: string;
 }
 
@@ -25,12 +31,49 @@ const TILE_URL =
   process.env.NEXT_PUBLIC_TILE_URL ||
   "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
+function userEl(searching?: boolean): HTMLDivElement {
+  const el = document.createElement("div");
+  el.className = "mf-user";
+  el.innerHTML = `
+    ${searching ? '<span class="mf-radar"></span><span class="mf-radar mf-radar2"></span>' : ""}
+    <span class="mf-dot"></span>`;
+  return el;
+}
+
+function pharmacyEl(mk: MapMarker, selected: boolean): HTMLDivElement {
+  const el = document.createElement("div");
+  el.style.cursor = "pointer";
+  el.title = mk.label || "";
+  if (mk.kind === "context") {
+    // Muted dot for pharmacies without the medicine.
+    el.innerHTML = `<span class="mf-ctx ${selected ? "mf-ctx-sel" : ""}"></span>`;
+    return el;
+  }
+  // Match pin: teardrop with a price pill.
+  const scale = selected ? "mf-pin-sel" : "";
+  el.innerHTML = `
+    <div class="mf-pin ${scale}">
+      ${mk.price ? `<span class="mf-price">${mk.price}</span>` : ""}
+      <span class="mf-pin-body">
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+          <path d="M12 2C7.6 2 4 5.6 4 10c0 5.6 7 11.4 7.3 11.6.4.3 1 .3 1.4 0C13 21.4 20 15.6 20 10c0-4.4-3.6-8-8-8z"
+                fill="${selected ? "#0d9488" : "#0f766e"}" stroke="#ffffff" stroke-width="1.5"/>
+          <g fill="#ffffff"><rect x="10.6" y="6.4" width="2.8" height="8" rx="1"/><rect x="8" y="9" width="8" height="2.8" rx="1"/></g>
+        </svg>
+      </span>
+    </div>`;
+  return el;
+}
+
 export function Map({
   center,
   user,
   markers = [],
   route,
   onMarkerClick,
+  selectedId,
+  searching,
+  fit = true,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -56,8 +99,9 @@ export function Map({
       },
       center: [center.lng, center.lat],
       zoom: 13,
+      attributionControl: false,
     });
-    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     mapRef.current = map;
     return () => {
       map.remove();
@@ -74,32 +118,25 @@ export function Map({
     markerObjs.current = [];
 
     if (user) {
-      const el = document.createElement("div");
-      el.className =
-        "h-4 w-4 rounded-full border-2 border-white bg-blue-500 shadow";
       markerObjs.current.push(
-        new maplibregl.Marker({ element: el })
+        new maplibregl.Marker({ element: userEl(searching) })
           .setLngLat([user.lng, user.lat])
           .addTo(map)
       );
     }
 
     markers.forEach((mk) => {
-      const el = document.createElement("div");
-      el.style.cursor = "pointer";
-      el.innerHTML = `<div style="font-size:26px;line-height:1;${
-        mk.active ? "transform:scale(1.3)" : ""
-      }">📍</div>`;
-      el.title = mk.label || "";
+      const selected = mk.id === selectedId;
+      const el = pharmacyEl(mk, selected);
       el.onclick = () => onMarkerClick?.(mk.id);
       markerObjs.current.push(
-        new maplibregl.Marker({ element: el, anchor: "bottom" })
+        new maplibregl.Marker({ element: el, anchor: mk.kind === "context" ? "center" : "bottom" })
           .setLngLat([mk.lng, mk.lat])
           .addTo(map)
       );
     });
 
-    // Fit bounds to markers + user.
+    if (!fit) return;
     const pts = [...markers.map((m) => [m.lng, m.lat] as [number, number])];
     if (user) pts.push([user.lng, user.lat]);
     if (pts.length > 1) {
@@ -107,11 +144,20 @@ export function Map({
         (b, p) => b.extend(p),
         new maplibregl.LngLatBounds(pts[0], pts[0])
       );
-      map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 400 });
+      map.fitBounds(bounds, { padding: { top: 70, left: 50, right: 50, bottom: 260 }, maxZoom: 15, duration: 500 });
     } else if (pts.length === 1) {
       map.easeTo({ center: pts[0], zoom: 14 });
     }
-  }, [markers, user, onMarkerClick]);
+  }, [markers, user, onMarkerClick, selectedId, searching, fit]);
+
+  // Pan to the selected marker.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedId) return;
+    const mk = markers.find((m) => m.id === selectedId);
+    if (mk) map.easeTo({ center: [mk.lng, mk.lat], duration: 400, padding: { bottom: 260, top: 0, left: 0, right: 0 } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   // Update route line.
   useEffect(() => {

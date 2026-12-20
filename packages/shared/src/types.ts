@@ -77,6 +77,18 @@ export interface SearchResponse {
   maxed_out: boolean; // reached the Ethiopia-wide cap with < min results
 }
 
+export interface NearbyPharmacy {
+  pharmacy: Pharmacy;
+  distance_m: number;
+  is_open: boolean;
+  product_count: number;
+}
+
+export interface NearbyPharmaciesResponse {
+  pharmacies: NearbyPharmacy[];
+  count: number;
+}
+
 export interface Payment {
   id: string;
   pharmacy_id: string;
