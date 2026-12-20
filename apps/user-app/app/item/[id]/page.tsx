@@ -13,7 +13,8 @@ import {
 } from "@medicine-finder/shared";
 import { useApp } from "@/lib/provider";
 import { Map, MapMarker } from "@/components/Map";
-import { fetchRoute, externalDirectionsUrl, RouteResult } from "@/lib/osrm";
+import { fetchRoute, RouteResult } from "@/lib/osrm";
+import type { LatLng } from "@/lib/geo";
 import { ItemCard } from "@/components/ItemCard";
 import { Spinner, Stars, StatusBadge, HeartButton, Button, Img } from "@/components/ui";
 import { itemBadge } from "@medicine-finder/shared";
@@ -54,10 +55,12 @@ export default function ItemPage() {
   const getDirections = async () => {
     if (!location || !hasShopLoc) return;
     setRouting(true);
-    const r = await fetchRoute(location, { lat: shop!.lat!, lng: shop!.lng! });
+    const dest = { lat: shop!.lat!, lng: shop!.lng! };
+    const r = await fetchRoute(location, dest);
     setRouting(false);
-    if (r) setRoute(r);
-    else window.open(externalDirectionsUrl({ lat: shop!.lat!, lng: shop!.lng! }), "_blank");
+    // Stay in-app: if routing is unavailable, draw a direct line instead of
+    // handing off to an external maps app.
+    setRoute(r ?? straightLineRoute(location, dest));
   };
 
   const onScroll = () => {
@@ -169,12 +172,13 @@ export default function ItemPage() {
             {hasShopLoc && (
               <div className="relative">
                 <Map
-                  center={{ lat: shop.lat!, lng: shop.lng! }}
+                  center={location ?? { lat: shop.lat!, lng: shop.lng! }}
                   user={location ?? undefined}
                   markers={markers}
                   route={route?.geojson}
-                  fit={!!route}
-                  className="h-44 w-full"
+                  searching={!!location}
+                  fit
+                  className="h-52 w-full"
                 />
                 {!route ? (
                   <button
@@ -186,20 +190,17 @@ export default function ItemPage() {
                   </button>
                 ) : (
                   <div className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-xl bg-white/95 px-3 py-2 shadow-lg backdrop-blur">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-white">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M3 11l19-9-9 19-2-8-8-2z" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </span>
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-ink">
                         {distanceLabel(route.distanceM)} · {Math.round(route.durationS / 60)} min drive
                       </p>
                       <p className="text-[11px] text-stone-500">Route to {shop.name}</p>
                     </div>
-                    <a
-                      href={externalDirectionsUrl({ lat: shop.lat!, lng: shop.lng! })}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      Open in Maps
-                    </a>
                     <button onClick={() => setRoute(null)} className="text-stone-400" aria-label="Close route">✕</button>
                   </div>
                 )}
@@ -274,6 +275,28 @@ export default function ItemPage() {
       {showRent && <RentSheet item={item} onClose={() => setShowRent(false)} />}
     </div>
   );
+}
+
+// straightLineRoute builds a direct-line route (used when OSRM is unavailable)
+// so directions always render in-app rather than opening another app.
+function straightLineRoute(from: LatLng, to: LatLng): RouteResult {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(to.lat - from.lat);
+  const dLng = toRad(to.lng - from.lng);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
+  const distanceM = 2 * R * Math.asin(Math.sqrt(a));
+  return {
+    distanceM,
+    durationS: (distanceM / 1000 / 25) * 3600, // ~25 km/h city estimate
+    geojson: {
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: [[from.lng, from.lat], [to.lng, to.lat]] },
+    },
+  };
 }
 
 function MeasurementsBlock({ m }: { m?: Measurements }) {

@@ -1,8 +1,46 @@
--- Clothing Rental Platform — schema
+-- Clothing Rental Platform — schema.
+--
+-- This migration has a NEW filename so it runs even on databases that already
+-- recorded the earlier pharmacy migrations. It first drops every table (except
+-- schema_migrations) and every enum type in the public schema, so it works both
+-- on a fresh database and on a database still holding the old pharmacy schema.
 
 CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- ---- Reset: drop any pre-existing application objects ----
+DO $$
+DECLARE r record;
+BEGIN
+    -- Drop application tables, but never schema_migrations or tables owned by an
+    -- extension (e.g. PostGIS's spatial_ref_sys).
+    FOR r IN
+        SELECT c.relname
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind = 'r'
+          AND c.relname <> 'schema_migrations'
+          AND NOT EXISTS (
+              SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e'
+          )
+    LOOP
+        EXECUTE 'DROP TABLE IF EXISTS public.' || quote_ident(r.relname) || ' CASCADE';
+    END LOOP;
+
+    -- Drop application enum types (not extension-owned).
+    FOR r IN
+        SELECT t.typname
+        FROM pg_type t
+        JOIN pg_namespace n ON n.oid = t.typnamespace
+        WHERE n.nspname = 'public' AND t.typtype = 'e'
+          AND NOT EXISTS (
+              SELECT 1 FROM pg_depend d WHERE d.objid = t.oid AND d.deptype = 'e'
+          )
+    LOOP
+        EXECUTE 'DROP TYPE IF EXISTS public.' || quote_ident(r.typname) || ' CASCADE';
+    END LOOP;
+END $$;
 
 -- Admin-editable key/value settings.
 CREATE TABLE settings (
@@ -52,8 +90,6 @@ CREATE TABLE shops (
     status              shop_status NOT NULL DEFAULT 'pending',
     verified            boolean NOT NULL DEFAULT false,
     commission_rate     numeric(5,2),
-    -- Optional email/password login for seeded/test shops (renters normally
-    -- authenticate through Telegram).
     login_email         text,
     login_password_hash text,
     created_at          timestamptz NOT NULL DEFAULT now(),
@@ -92,7 +128,7 @@ CREATE TABLE items (
     fabric        text,
     condition     text,
     size          text,
-    measurements  jsonb,                      -- {"chest":..,"waist":..,"hips":..,"length":..}
+    measurements  jsonb,
     price_per_day numeric(12,2),
     deposit       numeric(12,2),
     currency      text NOT NULL DEFAULT 'ETB',
@@ -121,7 +157,6 @@ CREATE TABLE item_photos (
 );
 CREATE INDEX item_photos_item_idx ON item_photos (item_id);
 
--- Wishlist (customer ⇆ item).
 CREATE TABLE wishlists (
     user_id    uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
     item_id    uuid NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -129,7 +164,6 @@ CREATE TABLE wishlists (
     PRIMARY KEY (user_id, item_id)
 );
 
--- Reviews for items (and their shops).
 CREATE TABLE reviews (
     id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
     item_id     uuid REFERENCES items(id) ON DELETE CASCADE,
@@ -142,7 +176,6 @@ CREATE TABLE reviews (
 );
 CREATE INDEX reviews_item_idx ON reviews (item_id);
 
--- Bookings (schema in place for Phase 1 continuation).
 CREATE TYPE booking_status AS ENUM
     ('pending', 'confirmed', 'picked_up', 'returned', 'cancelled');
 
@@ -163,7 +196,6 @@ CREATE TABLE bookings (
 CREATE INDEX bookings_item_idx ON bookings (item_id);
 CREATE INDEX bookings_user_idx ON bookings (user_id);
 
--- Home banners (seasonal campaigns).
 CREATE TABLE banners (
     id        uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
     title     text,
