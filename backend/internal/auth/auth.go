@@ -11,15 +11,15 @@ import (
 type Role string
 
 const (
-	RoleUser     Role = "user"     // end user (user Mini App)
-	RolePharmacy Role = "pharmacy" // pharmacy owner (pharmacy Mini App)
+	RoleCustomer Role = "customer" // customer (user Mini App)
+	RoleRenter   Role = "renter"   // shop / renter (renter Mini App)
 	RoleAdmin    Role = "admin"    // web admin
 )
 
 // Claims is the JWT payload for all three principal kinds.
 type Claims struct {
 	Role       Role  `json:"role"`
-	TelegramID int64 `json:"tid,omitempty"` // for user / pharmacy
+	TelegramID int64 `json:"tid,omitempty"` // for customer / renter
 	jwt.RegisteredClaims
 }
 

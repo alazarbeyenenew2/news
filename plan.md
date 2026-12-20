@@ -1,179 +1,290 @@
-# Medicine Finder — Product Plan
+# Clothing Rental Platform — Product Plan
 
-A mobile app that helps people in Ethiopia find which nearby pharmacy has a specific medicine in stock, see its price, and get directions there. Pharmacies list their products and pay a monthly subscription to appear in search results.
+A Telegram Mini App where people in Ethiopia rent clothes for special occasions instead of buying them. Rental shops and individual owners list their clothes, customers browse and book them inside Telegram, and a super admin manages the whole platform.
+
+It covers Habesha kemis and all other occasion wear: traditional, wedding, formal, event clothes and accessories.
 
 ---
 
 ## 1. Problem
 
-When a doctor prescribes a medicine, people often walk to five or six pharmacies before finding it. Prices also vary widely between pharmacies. There is no single place to check availability and price before leaving home.
+- Special-occasion clothes are expensive and worn only once or twice a year (weddings, Timket, Meskel, Enkutatash, Fasika, graduations, engagements).
+- Rental shops exist, but customers find them only by walking around or through scattered Telegram/TikTok posts, with no way to see what is actually available on their date.
+- Owners have no simple tool to show their collection and track which items are rented.
 
 ## 2. Solution
 
-Three parts:
-
-1. **User app** — search for a medicine, see which pharmacies nearby have it, and navigate there.
-2. **Pharmacy app** — pharmacies manage their product list, stock status and subscription.
-3. **Admin panel** — the owner (us) approves pharmacies, manages free trials and subscriptions, and monitors reports.
+A rental marketplace built as a **Telegram Mini App**, so customers don't need to install anything — almost everyone already uses Telegram.
 
 ---
 
-## 3. User App Features
+## 3. User Types
 
-### 3.1 Location and Map
-- Detect the user's current location via GPS.
-- Free map based on **OpenStreetMap** (no Google Maps fees).
-- Show nearby pharmacies as pins on the map.
+| Role | Who | Where they use it | Main job |
+|---|---|---|---|
+| **Customer** (normal user) | People who want to rent clothes | Telegram Mini App | Browse, book and pay for rentals |
+| **Renter** (shop / owner) | Rental shops and individuals who rent out their clothes | Telegram Mini App (renter mode) + optional web dashboard | Post, edit, remove items and manage their status |
+| **Super Admin** | Platform owner | Web admin panel | Manage customers, renters, listings, orders and payments |
 
-### 3.2 Medicine Search
-- Search by medicine name in **Amharic or English**.
-- Match both **brand names** and **generic names**.
-- Autocomplete suggestions while typing.
-
-### 3.3 Search Results
-- List and map view of pharmacies that have the medicine marked as available.
-- For each result show: price, distance, open/closed status.
-- Sort by distance or price.
-
-### 3.4 Pharmacy Detail Page
-- Photo of the pharmacy storefront (so the user recognizes it on the street).
-- Photo of the product.
-- Phone number, opening hours, address.
-- **One-tap call** button to confirm before going.
-
-### 3.5 Directions
-- Turn-by-turn route from the user's location to the pharmacy, drawn on the map.
-- Uses a free routing engine (OSRM or GraphHopper on OpenStreetMap data).
-
-### 3.6 "Not Available" Report
-- After visiting, if the medicine was not there, the user taps **"It wasn't available"** on that product.
-- This starts the stock verification flow (see Section 6).
+Roles are tied to the user's Telegram account. One Telegram account can be a customer and, after approval, also a renter.
 
 ---
 
-## 4. Pharmacy App Features
+## 4. Shop-Standard Interface
 
-### 4.1 Registration
-- Pharmacy name, owner name, phone number.
-- Pharmacy license number and license photo (for verification).
-- Location pinned on the map.
-- Storefront photo.
-- Opening hours.
-- Account is inactive until approved by admin.
+The customer side follows the layout people already know from standard online shops.
 
-### 4.2 Product List Management
-- Add products: name (brand + generic), price, photo.
-- Take a photo directly from the phone camera.
-- Edit or delete products.
+### 4.1 Bottom Navigation
+**Home · Categories · Wishlist · My Rentals · Profile**
 
-### 4.3 Stock Status
-- **Activate / Deactivate** toggle on each product.
-- Deactivated products are hidden from user search immediately.
-- Turn back on when restocked.
+### 4.2 Home
+- Search bar at the top.
+- Banner carousel (seasonal campaigns: "Timket Collection", "Wedding Season").
+- Category shortcuts with icons.
+- Sections: *Trending*, *New Arrivals*, *For the Upcoming Holiday*, *Top Shops*.
 
-### 4.4 Stock Verification Notifications
-- Receive a push notification when a user reports a product as not available.
-- Two buttons in the notification: **"Yes, we have it"** or **"Out of stock"**.
+### 4.3 Product Listing (Grid)
+- Two-column product grid with cards.
+- Each card: main photo, name, rental price per day/period, size, shop name, rating, wishlist heart.
+- "Rented" or "Unavailable" badge when not bookable.
+- **Filter:** category, occasion, size, color, price range, location, available on date.
+- **Sort:** popular, newest, price low→high, price high→low, nearest.
 
-### 4.5 Subscription and Payment
-- Monthly subscription paid via **Telebirr** or **Chapa**.
-- Shows current plan status, trial end date and next payment date.
-- Reminder notifications before payment is due (e.g. 7 days, 3 days, 1 day).
-- Payment history and receipts.
+### 4.4 Product Detail
+- Swipeable image gallery with zoom.
+- Name, rental price, deposit, status badge.
+- Size and exact measurements (chest, waist, hips, length).
+- Fabric, color, condition, description.
+- Availability calendar.
+- Shop card (name, rating, location, "View shop").
+- Reviews.
+- "Similar items" section.
+- Sticky bottom bar: **Add to Wishlist** and **Rent Now**.
 
----
+### 4.5 Shop Page
+- Shop banner, logo, name, rating, location, phone.
+- All items from that shop in the same grid layout.
 
-## 5. Admin Panel Features
+### 4.6 Checkout
+- Select rental dates.
+- Pickup or delivery.
+- Order summary: rental fee, deposit, service fee, total.
+- Payment.
+- Order confirmation screen.
 
-### 5.1 Pharmacy Approval
-- Review new registrations, license number and license photo.
-- Approve or reject.
+### 4.7 My Rentals (Orders)
+- Tabs: **Upcoming · Active · Completed · Cancelled**.
+- Order detail with status timeline: *Booked → Picked up → Returned → Deposit refunded*.
 
-### 5.2 Free Trial Control
-- Set a free trial period per pharmacy (e.g. 1 or 2 months) from the backend.
-- Extend or shorten trials manually.
+### 4.8 Profile
+- Telegram name and photo (from Telegram).
+- Phone number (shared via Telegram's contact request).
+- Saved measurements.
+- Language: Amharic / English.
+- "Become a renter" button.
 
-### 5.3 Subscription Enforcement
-- When the trial ends and the pharmacy has not paid, the pharmacy is **automatically removed from search results**.
-- When they pay, they are **automatically restored**.
-- Optional short grace period (e.g. 3 days) before removal.
-
-### 5.4 Reports Monitoring
-- View all "not available" reports and how pharmacies responded.
-- Flag pharmacies that frequently show wrong stock.
-
-### 5.5 Analytics
-- Most searched medicines.
-- Medicines searched but not found anywhere (useful demand data).
-- Active pharmacies, paying pharmacies, revenue.
-
----
-
-## 6. Stock Verification Flow
-
-Goal: keep stock data accurate so users don't travel to a pharmacy and find nothing.
-
-1. A user reports **"It wasn't available"** for a product at a pharmacy.
-2. The system sends a **notification to the pharmacy owner** for that product.
-3. The owner responds:
-   - **"Yes, we have it"** → the product **stays visible**.
-   - **"Out of stock"** → the product is **deactivated** and hidden from search.
-4. If the owner does **not respond** within a set time (e.g. 24 hours), the product is **hidden automatically** until the owner reactivates it.
-5. To prevent abuse, a single report triggers the notification, but auto-hiding without a response can require reports from **2 or more different users** (configurable in admin).
-6. If a pharmacy confirms "we have it" but keeps getting reports, admin is alerted to review it.
+### 4.9 Design
+- Follows Telegram's theme (light/dark) using Telegram's theme colors.
+- Uses Telegram's native Main Button and Back Button where possible.
+- Mobile-first; fast-loading compressed images.
 
 ---
 
-## 7. Business Model
+## 5. Customer Features
 
-- **Users:** free.
-- **Pharmacies:** monthly subscription.
-- **Free trial:** 1–2 months to onboard pharmacies, set per pharmacy by admin.
-- **Unpaid:** removed from listings until payment.
-- Possible later revenue: featured listings ("top of results"), demand data reports for distributors.
+- Open the app from the bot or a shared link; login is automatic through Telegram (no password).
+- Browse, search, filter and sort.
+- Wishlist.
+- Book items for specific dates (no double booking).
+- Pay rental fee and deposit.
+- Notifications **inside Telegram via the bot**: booking confirmed, pickup reminder, return reminder, deposit refunded.
+- Rate and review the item and the shop after return.
+- Share an item to a Telegram chat.
 
 ---
 
-## 8. Technology Stack (Proposed)
+## 6. Renter (Shop / Owner) Features
+
+### 6.1 Registration
+- Apply from the Mini App: shop or personal name, phone, location on map, ID / business license photo, shop logo and banner.
+- Account stays pending until the super admin approves it.
+
+### 6.2 Post Items
+- Upload multiple photos from camera or gallery.
+- Name, category, occasion, size, measurements, color, fabric, condition, description.
+- Rental price per period (e.g. 1 day, 3 days, 7 days) and deposit amount.
+
+### 6.3 Edit and Remove Items
+- Edit any field, replace photos.
+- Remove (delete) an item; items with active or upcoming bookings cannot be deleted until those finish.
+
+### 6.4 Item Status
+Each item has a status that the renter changes with one tap:
+
+| Status | Meaning | Visible to customers? | Bookable? |
+|---|---|---|---|
+| **Available** | Ready to rent | Yes | Yes |
+| **Reserved** | Booked for upcoming dates | Yes | Other dates only |
+| **Rented** | Currently with a customer | Yes, with badge | Other dates only |
+| **Cleaning** | Being cleaned after return | Yes, with badge | From the expected ready date |
+| **Under repair** | Damaged, being fixed | No | No |
+| **Hidden** | Temporarily removed by renter | No | No |
+
+Reserved and Rented are set automatically by bookings; the renter can also set them manually for walk-in customers who rented in the shop.
+
+### 6.5 Orders
+- New booking notifications through the Telegram bot.
+- Accept or decline requests (or enable instant booking).
+- Mark as **Picked up** and **Returned**.
+- Condition photos at pickup and return.
+- Open a damage claim with photos.
+
+### 6.6 Dashboard
+- Total items, items rented now, upcoming bookings.
+- Earnings this month, total earnings.
+- Most rented items.
+- Payout history.
+
+---
+
+## 7. Super Admin Features (Web Panel)
+
+### 7.1 Dashboard
+- Total customers, renters, items, active rentals, revenue.
+- Charts: rentals over time, top categories, top shops.
+
+### 7.2 Customer Management
+- List, search and view customers.
+- View a customer's rental history.
+- Suspend or ban customers.
+
+### 7.3 Renter Management
+- Approve or reject renter applications (review ID / license).
+- Suspend, ban or reactivate renters.
+- Set commission rate per renter (default or custom).
+- Verified badge for trusted shops.
+
+### 7.4 Listing Management
+- View all items, filter by renter, category or status.
+- Hide or remove items that break the rules.
+
+### 7.5 Orders and Disputes
+- View all orders and their status.
+- Handle damage claims: compare pickup and return photos, decide deposit deduction.
+
+### 7.6 Content
+- Manage categories and occasions.
+- Manage home banners and featured sections.
+- Featured items and featured shops.
+
+### 7.7 Payments
+- Commission collected, payouts to renters, deposits held and refunded.
+
+### 7.8 Admin Roles
+- Super admin can add staff admins with limited permissions (e.g. support only, listings only).
+
+---
+
+## 8. Clothing Categories
+
+- **Traditional:** Habesha kemis, men's traditional attire, netela and gabi, regional cultural attire, children's traditional, couple-matching sets.
+- **Wedding and formal:** wedding dresses, bridesmaid dresses, kelekel outfits, suits and tuxedos, groomsmen sets.
+- **Events:** evening dresses, graduation outfits, engagement and photoshoot outfits, corporate wear.
+- **Accessories:** traditional jewelry, shoes, bags, shawls.
+
+Categories are managed by the super admin, so new ones can be added without an app update.
+
+---
+
+## 9. Trust and Safety
+
+- Renters are verified by the super admin before they can post.
+- Customers share their phone number through Telegram before their first booking.
+- Refundable deposit on every rental.
+- Condition photos at pickup and return as evidence.
+- Damage rules: cleaning fee for stains, repair cost for damage, full deposit for loss.
+- Late return fee per day.
+- Ratings for both shops and customers; repeated problems lead to suspension.
+
+---
+
+## 10. Business Model
+
+- **Commission** on every rental (e.g. 15–20%), adjustable per renter.
+- **Service fee** per booking paid by customer.
+- **Featured placement** for shops and items (paid).
+- **Optional:** monthly subscription for shops with many items.
+- Launch offer: zero commission for the first months to attract renters.
+
+---
+
+## 11. Payments
+
+- Telebirr and Chapa, opened from the Mini App.
+- Rental fee goes to the renter (minus commission) after pickup.
+- Deposit refunded after the renter confirms a good return.
+- **Note:** holding deposits may require approval from the National Bank of Ethiopia. For the MVP, the renter can collect the deposit directly at pickup and the app only records it.
+
+---
+
+## 12. Technology Stack (Proposed)
 
 | Part | Technology |
 |---|---|
-| Mobile apps (user + pharmacy) | Flutter (Android and iOS from one codebase) |
-| Backend API | Node.js or Python (FastAPI) |
-| Database | PostgreSQL + PostGIS (fast "nearest pharmacy" queries) |
-| Map tiles | OpenStreetMap |
-| Routing / directions | OSRM or GraphHopper (self-hosted, free) |
+| Customer + renter Mini App | React (Vite) + Telegram Web App SDK |
+| UI | Tailwind CSS, Telegram theme variables |
+| Telegram bot | grammY or Telegraf (Node.js) — opens the Mini App and sends notifications |
+| Backend API | Node.js (NestJS or Express) |
+| Auth | Telegram Mini App `initData` verified on the server, role-based access (customer / renter / admin) |
+| Database | PostgreSQL |
 | Search | PostgreSQL full-text search, later Meilisearch |
-| Push notifications | Firebase Cloud Messaging |
+| Image storage | S3-compatible storage with compression and thumbnails |
+| Super admin panel | React web app (separate from Mini App), email + password + 2FA |
 | Payments | Telebirr, Chapa |
-| Image storage | S3-compatible object storage |
-| Admin panel | Web app (React or similar) |
+| Hosting | Any VPS or cloud with HTTPS (required by Telegram) |
+
+### Main data tables
+`users`, `renters`, `items`, `item_photos`, `categories`, `bookings`, `payments`, `deposits`, `reviews`, `wishlists`, `damage_claims`, `admins`, `banners`
 
 ---
 
-## 9. Development Phases
+## 13. Development Phases
 
 ### Phase 1 — MVP
-- User: location, map, search, results, pharmacy page, call button, directions.
-- Pharmacy: registration, product list, activate/deactivate.
-- Admin: approve pharmacies, set free trial.
+- Telegram bot + Mini App with Telegram login.
+- Customer: home, categories, grid, filters, product detail, wishlist, booking, My Rentals.
+- Renter: registration, post / edit / remove items, change status, see bookings.
+- Super admin: approve renters, manage users and renters, manage categories.
+- Bot notifications for bookings.
+- Payments recorded; deposit collected at pickup.
 
-### Phase 2 — Accuracy and Payment
-- "Not available" reports and stock verification flow.
-- Telebirr / Chapa subscription payments.
-- Automatic removal and restore based on payment.
+### Phase 2 — Payments and Trust
+- Telebirr / Chapa online payment.
+- Condition photos, damage claims, disputes.
+- Reviews and ratings.
+- Renter dashboard and earnings.
 
 ### Phase 3 — Growth
-- Analytics dashboard.
-- Featured listings.
-- Amharic/English brand-to-generic medicine database improvements.
+- Featured placement and banners.
+- Delivery option.
+- Diaspora: pay in USD by card, book before arriving.
+- Web version of the shop outside Telegram.
 
 ---
 
-## 10. Risks and Considerations
+## 14. Launch Strategy
 
-- **Data accuracy:** handled by the stock verification flow in Section 6.
-- **Pharmacy adoption:** start with free trials in one area of Addis Ababa (e.g. Bole) before expanding.
-- **Regulation:** the app does not sell medicine, it only shows availability. Still, confirm requirements with the Ethiopian Food and Drug Authority (EFDA) before launch.
-- **Prescription medicines:** show availability only; dispensing stays with the pharmacy.
-- **Fake reports:** handled by requiring multiple users before auto-hiding.
+- Launch 3–4 weeks before a major holiday (Timket, Meskel, Enkutatash) or wedding season.
+- Onboard existing rental shops first, they already have stock.
+- Share item links directly in Telegram groups and channels; every item has a shareable link that opens in the Mini App.
+- Start in Addis Ababa, then expand to other cities.
+
+---
+
+## 15. Risks and Considerations
+
+- **Off-platform deals:** counter with ratings, deposit protection and visibility only available inside the app.
+- **Stale status:** remind renters through the bot to update items that were picked up or returned.
+- **Fit problems:** exact measurements on every item.
+- **Telegram dependency:** keep the backend independent so a web or mobile app can be added later.
+- **Regulation:** check licensing for holding deposits.

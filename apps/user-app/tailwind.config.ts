@@ -9,11 +9,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Elegant berry-rose accent for an occasion-wear rental storefront.
         brand: {
-          DEFAULT: "#0ea5a3",
-          dark: "#0b7f7d",
-          light: "#99f6e4",
+          DEFAULT: "#b23a66",
+          dark: "#8f2c50",
+          light: "#fbe8ef",
         },
+        gold: "#c29a4a",
+        ink: "#1c1917",
+        cream: "#faf7f3",
+      },
+      fontFamily: {
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
       },
     },
   },

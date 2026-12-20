@@ -17,17 +17,16 @@ import (
 	"github.com/medicine-finder/backend/internal/telegram"
 )
 
-// Server wires the HTTP handlers to the store, auth and Telegram bots.
+// Server wires the HTTP handlers to the store, auth and the Telegram bot.
 type Server struct {
-	cfg         config.Config
-	store       *store.Store
-	jwt         *auth.Manager
-	userBot     *telegram.Bot
-	pharmacyBot *telegram.Bot
+	cfg   config.Config
+	store *store.Store
+	jwt   *auth.Manager
+	bot   *telegram.Bot // customer/notification bot
 }
 
-func NewServer(cfg config.Config, st *store.Store, jwt *auth.Manager, userBot, pharmacyBot *telegram.Bot) *Server {
-	return &Server{cfg: cfg, store: st, jwt: jwt, userBot: userBot, pharmacyBot: pharmacyBot}
+func NewServer(cfg config.Config, st *store.Store, jwt *auth.Manager, bot *telegram.Bot) *Server {
+	return &Server{cfg: cfg, store: st, jwt: jwt, bot: bot}
 }
 
 // Router builds the full HTTP route tree.
@@ -48,34 +47,32 @@ func (s *Server) Router() http.Handler {
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 
 	r.Route("/api", func(r chi.Router) {
-		// ---- User Mini App ----
-		r.Post("/auth/telegram", s.handleUserAuth)
-		r.Get("/medicines/search", s.handleMedicineSearch)
-		r.Get("/search", s.handleNearbySearch)
-		r.Get("/pharmacies/nearby", s.handleNearbyPharmacies)
-		r.Get("/pharmacies/{id}", s.handlePharmacyPublic)
+		// ---- Customer Mini App (storefront) ----
+		r.Post("/auth/telegram", s.handleCustomerAuth)
+		r.Get("/home", s.handleHome)
+		r.Get("/categories", s.handleListCategories)
+		r.Get("/items", s.handleListItems)
+		r.Get("/items/{id}", s.handleGetItem)
+		r.Get("/shops/nearby", s.handleShopsNearby)
+		r.Get("/shops/{id}", s.handleGetShop)
 		r.Group(func(r chi.Router) {
-			r.Use(s.requireRole(auth.RoleUser))
-			r.Post("/products/{id}/report", s.handleReport)
+			r.Use(s.requireRole(auth.RoleCustomer))
+			r.Get("/wishlist", s.handleGetWishlist)
+			r.Post("/items/{id}/wishlist", s.handleAddWishlist)
+			r.Delete("/items/{id}/wishlist", s.handleRemoveWishlist)
 		})
 
-		// ---- Pharmacy Mini App ----
-		r.Post("/pharmacy/auth/telegram", s.handlePharmacyAuth)
-		r.Post("/pharmacy/login", s.handlePharmacyLogin) // email/password (seeded/test accounts)
+		// ---- Renter Mini App ----
+		r.Post("/renter/auth/telegram", s.handleRenterAuth)
+		r.Post("/renter/login", s.handleRenterLogin) // email/password (seeded/test accounts)
 		r.Group(func(r chi.Router) {
-			r.Use(s.requireRole(auth.RolePharmacy))
-			r.Get("/pharmacy/me", s.handlePharmacyMe)
-			r.Post("/pharmacy", s.handlePharmacyRegister)
-			r.Put("/pharmacy", s.handlePharmacyUpdate)
-			r.Get("/pharmacy/products", s.handleListOwnProducts)
-			r.Post("/pharmacy/products", s.handleCreateProduct)
-			r.Put("/pharmacy/products/{id}", s.handleUpdateProduct)
-			r.Patch("/pharmacy/products/{id}/active", s.handleSetActive)
-			r.Delete("/pharmacy/products/{id}", s.handleDeleteProduct)
-			r.Get("/pharmacy/subscription", s.handleGetSubscription)
-			r.Get("/pharmacy/payments", s.handleListPayments)
-			r.Post("/pharmacy/payments/checkout", s.handleCheckout)
-			r.Post("/pharmacy/verify/{productID}", s.handleOwnerRespond)
+			r.Use(s.requireRole(auth.RoleRenter))
+			r.Get("/renter/me", s.handleRenterMe)
+			r.Post("/renter", s.handleRenterRegister)
+			r.Get("/renter/items", s.handleRenterItems)
+			r.Post("/renter/items", s.handleRenterCreateItem)
+			r.Patch("/renter/items/{id}/status", s.handleRenterItemStatus)
+			r.Delete("/renter/items/{id}", s.handleRenterDeleteItem)
 		})
 
 		// ---- Admin web ----
@@ -83,26 +80,13 @@ func (s *Server) Router() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireRole(auth.RoleAdmin))
 			r.Get("/admin/overview", s.handleOverview)
-			r.Get("/admin/pharmacies", s.handleAdminListPharmacies)
-			r.Get("/admin/pharmacies/{id}", s.handleAdminGetPharmacy)
-			r.Post("/admin/pharmacies/{id}/approve", s.handleApprove)
-			r.Post("/admin/pharmacies/{id}/reject", s.handleReject)
-			r.Post("/admin/pharmacies/{id}/trial", s.handleSetTrial)
-			r.Post("/admin/pharmacies/{id}/flag", s.handleFlag)
-			r.Get("/admin/verifications", s.handleAdminVerifications)
-			r.Get("/admin/analytics/most-searched", s.handleMostSearched)
-			r.Get("/admin/analytics/not-found", s.handleNotFound)
-			r.Get("/admin/settings", s.handleGetSettings)
-			r.Put("/admin/settings/{key}", s.handleUpdateSetting)
-			r.Get("/admin/medicines", s.handleAdminListMedicines)
-			r.Post("/admin/medicines", s.handleAdminCreateMedicine)
+			r.Get("/admin/shops", s.handleAdminListShops)
+			r.Get("/admin/shops/{id}", s.handleAdminGetShop)
+			r.Post("/admin/shops/{id}/approve", s.handleApproveShop)
+			r.Post("/admin/shops/{id}/reject", s.handleRejectShop)
+			r.Get("/admin/categories", s.handleAdminListCategories)
+			r.Post("/admin/categories", s.handleAdminCreateCategory)
 		})
-
-		// ---- Payment provider callbacks (Telebirr / Chapa) ----
-		r.Post("/payments/webhook/{provider}", s.handlePaymentWebhook)
-
-		// ---- Telegram webhook (pharmacy bot inline-button callbacks) ----
-		r.Post("/telegram/webhook/pharmacy", s.handlePharmacyWebhook)
 	})
 
 	return r

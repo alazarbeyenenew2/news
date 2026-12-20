@@ -2,10 +2,12 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { AppProvider } from "@/lib/provider";
+import { BottomNav } from "@/components/BottomNav";
 
 export const metadata: Metadata = {
-  title: "Medicine Finder",
-  description: "Find nearby pharmacies that have your medicine in stock.",
+  title: "Qeme — Rent Occasion Wear",
+  description:
+    "Rent Habesha kemis, wedding, formal and event clothes from shops near you.",
 };
 
 export const viewport: Viewport = {
@@ -28,8 +30,13 @@ export default function RootLayout({
           strategy="beforeInteractive"
         />
       </head>
-      <body className="min-h-screen antialiased">
-        <AppProvider>{children}</AppProvider>
+      <body className="min-h-screen bg-cream text-ink antialiased">
+        <AppProvider>
+          <div className="mx-auto min-h-screen max-w-md bg-cream pb-20">
+            {children}
+          </div>
+          <BottomNav />
+        </AppProvider>
       </body>
     </html>
   );

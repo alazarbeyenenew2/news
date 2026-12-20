@@ -33,8 +33,8 @@ func verifyInitData(initData, botToken string) (*telegram.User, error) {
 	return telegram.CheckInitData(initData, botToken, 24*time.Hour)
 }
 
-// POST /api/auth/telegram — authenticate an end user from the user Mini App.
-func (s *Server) handleUserAuth(w http.ResponseWriter, r *http.Request) {
+// POST /api/auth/telegram — authenticate a customer from the Mini App.
+func (s *Server) handleCustomerAuth(w http.ResponseWriter, r *http.Request) {
 	var req telegramAuthReq
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
@@ -50,7 +50,7 @@ func (s *Server) handleUserAuth(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "could not save user")
 		return
 	}
-	token, err := s.jwt.Issue(u.ID, auth.RoleUser, u.TelegramID, sessionTTL)
+	token, err := s.jwt.Issue(u.ID, auth.RoleCustomer, u.TelegramID, sessionTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not issue token")
 		return
@@ -58,9 +58,9 @@ func (s *Server) handleUserAuth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: u})
 }
 
-// POST /api/pharmacy/auth/telegram — authenticate a pharmacy owner from the
-// pharmacy Mini App. The pharmacy record itself is created at registration.
-func (s *Server) handlePharmacyAuth(w http.ResponseWriter, r *http.Request) {
+// POST /api/renter/auth/telegram — authenticate a shop owner from the renter
+// Mini App. The shop record itself is created at registration.
+func (s *Server) handleRenterAuth(w http.ResponseWriter, r *http.Request) {
 	var req telegramAuthReq
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
@@ -71,31 +71,29 @@ func (s *Server) handlePharmacyAuth(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "invalid init data")
 		return
 	}
-	token, err := s.jwt.Issue("", auth.RolePharmacy, tu.ID, sessionTTL)
+	token, err := s.jwt.Issue("", auth.RoleRenter, tu.ID, sessionTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not issue token")
 		return
 	}
-	// Include the existing pharmacy (if any) so the app can route.
-	ph, _ := s.store.GetPharmacyByOwner(r.Context(), tu.ID)
-	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: ph})
+	sh, _ := s.store.GetShopByOwner(r.Context(), tu.ID)
+	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: sh})
 }
 
-type pharmacyLoginReq struct {
+type passwordLoginReq struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
-// POST /api/pharmacy/login — email/password sign-in for pharmacies that have a
-// login set (seeded/test accounts). Issues the same pharmacy-role token as the
-// Telegram flow, keyed to the pharmacy's owner Telegram id.
-func (s *Server) handlePharmacyLogin(w http.ResponseWriter, r *http.Request) {
-	var req pharmacyLoginReq
+// POST /api/renter/login — email/password sign-in for shops that have a login
+// set (seeded/test accounts). Issues the same renter-role token as Telegram.
+func (s *Server) handleRenterLogin(w http.ResponseWriter, r *http.Request) {
+	var req passwordLoginReq
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ownerTG, hash, err := s.store.PharmacyLoginByEmail(r.Context(), req.Email)
+	ownerTG, hash, err := s.store.ShopLoginByEmail(r.Context(), req.Email)
 	if err == store.ErrNotFound {
 		writeErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
@@ -107,23 +105,18 @@ func (s *Server) handlePharmacyLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	token, err := s.jwt.Issue("", auth.RolePharmacy, ownerTG, sessionTTL)
+	token, err := s.jwt.Issue("", auth.RoleRenter, ownerTG, sessionTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not issue token")
 		return
 	}
-	ph, _ := s.store.GetPharmacyByOwner(r.Context(), ownerTG)
-	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: ph})
-}
-
-type adminLoginReq struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	sh, _ := s.store.GetShopByOwner(r.Context(), ownerTG)
+	writeJSON(w, http.StatusOK, sessionResp{Token: token, User: sh})
 }
 
 // POST /api/admin/login
 func (s *Server) handleAdminLogin(w http.ResponseWriter, r *http.Request) {
-	var req adminLoginReq
+	var req passwordLoginReq
 	if err := decode(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

@@ -50,7 +50,7 @@ function pharmacyEl(mk: MapMarker, selected: boolean): HTMLDivElement {
     el.innerHTML = `<span class="mf-ctx ${selected ? "mf-ctx-sel" : ""}"></span>`;
     return el;
   }
-  // Match pin: teardrop with a price pill.
+  // Match pin: teardrop with a shopping-bag glyph and a price pill.
   const scale = selected ? "mf-pin-sel" : "";
   el.innerHTML = `
     <div class="mf-pin ${scale}">
@@ -58,8 +58,11 @@ function pharmacyEl(mk: MapMarker, selected: boolean): HTMLDivElement {
       <span class="mf-pin-body">
         <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
           <path d="M12 2C7.6 2 4 5.6 4 10c0 5.6 7 11.4 7.3 11.6.4.3 1 .3 1.4 0C13 21.4 20 15.6 20 10c0-4.4-3.6-8-8-8z"
-                fill="${selected ? "#0d9488" : "#0f766e"}" stroke="#ffffff" stroke-width="1.5"/>
-          <g fill="#ffffff"><rect x="10.6" y="6.4" width="2.8" height="8" rx="1"/><rect x="8" y="9" width="8" height="2.8" rx="1"/></g>
+                fill="${selected ? "#8f2c50" : "#b23a66"}" stroke="#ffffff" stroke-width="1.5"/>
+          <g fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8.5 8.5h7l.6 6.2a1 1 0 0 1-1 1.1H8.9a1 1 0 0 1-1-1.1z"/>
+            <path d="M10 8.5a2 2 0 0 1 4 0"/>
+          </g>
         </svg>
       </span>
     </div>`;

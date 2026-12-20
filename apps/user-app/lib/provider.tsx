@@ -12,7 +12,10 @@ import {
   ApiClient,
   API_BASE,
   getInitData,
+  getTgUser,
   tgReady,
+  type Item,
+  type TgWebAppUser,
 } from "@medicine-finder/shared";
 import { getCurrentLocation, LatLng } from "@/lib/geo";
 
@@ -20,19 +23,25 @@ interface AppCtx {
   api: ApiClient;
   ready: boolean;
   error: string | null;
+  tgUser: TgWebAppUser | null;
   location: LatLng | null;
   locating: boolean;
   refreshLocation: () => void;
+  wishlist: Set<string>;
+  isWished: (id: string) => boolean;
+  toggleWishlist: (item: Item) => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const apiRef = useRef(new ApiClient(API_BASE, "mf_user_token"));
+  const apiRef = useRef(new ApiClient(API_BASE, "qeme_user_token"));
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [location, setLocation] = useState<LatLng | null>(null);
   const [locating, setLocating] = useState(true);
+  const [wishlist, setWishlist] = useState<Set<string>>(new Set());
+  const [tgUser, setTgUser] = useState<TgWebAppUser | null>(null);
 
   const refreshLocation = useCallback(() => {
     setLocating(true);
@@ -41,10 +50,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setLocating(false));
   }, []);
 
-  // Sign in and ask for the user's location as soon as the app launches, so
-  // the map is ready before they search.
+  // Sign in and request location the moment the app launches.
   useEffect(() => {
     tgReady();
+    setTgUser(getTgUser());
     refreshLocation();
     const api = apiRef.current;
     (async () => {
@@ -54,11 +63,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         api.setToken(res.token);
         setReady(true);
+        try {
+          const w = await api.get<{ items: Item[] }>("/api/wishlist");
+          setWishlist(new Set(w.items.map((i) => i.id)));
+        } catch {
+          /* wishlist is best-effort */
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Sign-in failed");
       }
     })();
   }, [refreshLocation]);
+
+  const toggleWishlist = useCallback((item: Item) => {
+    const api = apiRef.current;
+    setWishlist((prev) => {
+      const next = new Set(prev);
+      if (next.has(item.id)) {
+        next.delete(item.id);
+        api.del(`/api/items/${item.id}/wishlist`).catch(() => {});
+      } else {
+        next.add(item.id);
+        api.post(`/api/items/${item.id}/wishlist`).catch(() => {});
+      }
+      return next;
+    });
+  }, []);
+
+  const isWished = useCallback((id: string) => wishlist.has(id), [wishlist]);
 
   return (
     <Ctx.Provider
@@ -66,9 +98,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         api: apiRef.current,
         ready,
         error,
+        tgUser,
         location,
         locating,
         refreshLocation,
+        wishlist,
+        isWished,
+        toggleWishlist,
       }}
     >
       {children}

@@ -14,6 +14,29 @@ func (s *Store) CountAdmins(ctx context.Context) (int, error) {
 	return n, err
 }
 
+// Overview returns platform-wide counts for the admin dashboard.
+func (s *Store) Overview(ctx context.Context) (map[string]int, error) {
+	out := map[string]int{}
+	queries := map[string]string{
+		"customers":      `SELECT count(*) FROM app_users`,
+		"shops":          `SELECT count(*) FROM shops`,
+		"shops_pending":  `SELECT count(*) FROM shops WHERE status='pending'`,
+		"shops_approved": `SELECT count(*) FROM shops WHERE status='approved'`,
+		"items":          `SELECT count(*) FROM items`,
+		"items_rented":   `SELECT count(*) FROM items WHERE status='rented'`,
+		"bookings":       `SELECT count(*) FROM bookings`,
+		"categories":     `SELECT count(*) FROM categories`,
+	}
+	for k, q := range queries {
+		var n int
+		if err := s.pool.QueryRow(ctx, q).Scan(&n); err != nil {
+			return nil, err
+		}
+		out[k] = n
+	}
+	return out, nil
+}
+
 func (s *Store) CreateAdmin(ctx context.Context, email, passwordHash, name string) (*domain.Admin, error) {
 	var a domain.Admin
 	err := s.pool.QueryRow(ctx, `

@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -18,7 +17,6 @@ import (
 	"github.com/medicine-finder/backend/internal/httpapi"
 	"github.com/medicine-finder/backend/internal/store"
 	"github.com/medicine-finder/backend/internal/telegram"
-	"github.com/medicine-finder/backend/internal/worker"
 )
 
 func main() {
@@ -42,25 +40,11 @@ func main() {
 	seedSampleData(ctx, st, cfg)
 
 	jwtMgr := auth.NewManager(cfg.JWTSecret)
-	userBot := telegram.NewBot(cfg.UserBotToken)
-	pharmacyBot := telegram.NewBot(cfg.PharmacyBotToken)
-
-	// Register the pharmacy-bot webhook if we have a public URL.
-	if cfg.PublicBaseURL != "" && pharmacyBot.Enabled() {
-		hookURL := strings.TrimRight(cfg.PublicBaseURL, "/") + "/api/telegram/webhook/pharmacy"
-		if err := pharmacyBot.SetWebhook(ctx, hookURL); err != nil {
-			log.Printf("set pharmacy webhook: %v", err)
-		} else {
-			log.Printf("pharmacy webhook set to %s", hookURL)
-		}
-	}
-
-	// Background maintenance sweeps.
-	go worker.Run(ctx, st, pharmacyBot, time.Hour)
+	bot := telegram.NewBot(cfg.UserBotToken)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewServer(cfg, st, jwtMgr, userBot, pharmacyBot).Router(),
+		Handler:           httpapi.NewServer(cfg, st, jwtMgr, bot).Router(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -100,14 +84,13 @@ func bootstrapAdmin(ctx context.Context, st *store.Store, cfg config.Config) {
 	log.Printf("bootstrapped admin: %s", cfg.AdminEmail)
 }
 
-// seedSampleData loads sample pharmacies, products and logins when
-// SEED_SAMPLE_DATA is enabled (testing only). Idempotent.
+// seedSampleData loads sample shops, items and logins when SEED_SAMPLE_DATA is
+// enabled (testing only). Idempotent.
 func seedSampleData(ctx context.Context, st *store.Store, cfg config.Config) {
 	if !cfg.SeedSampleData {
 		return
 	}
-	// Long trial so seeded pharmacies stay listed throughout testing.
-	seeded, err := st.SeedSampleData(ctx, cfg.SeedPassword, 3650)
+	seeded, err := st.SeedSampleData(ctx, cfg.SeedPassword)
 	if err != nil {
 		log.Printf("seed sample data: %v", err)
 		return
@@ -116,7 +99,7 @@ func seedSampleData(ctx context.Context, st *store.Store, cfg config.Config) {
 		log.Printf("seed sample data: already present, skipping")
 		return
 	}
-	log.Printf("seeded %d sample pharmacies (login password: %q):", len(seeded), cfg.SeedPassword)
+	log.Printf("seeded %d sample shops (login password: %q):", len(seeded), cfg.SeedPassword)
 	for _, p := range seeded {
 		log.Printf("  %-26s %s", p.Name, p.Email)
 	}

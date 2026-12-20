@@ -144,3 +144,125 @@ export function medicineLabel(m?: Medicine, fallback?: string): string {
   const strength = m.strength ? ` ${m.strength}` : "";
   return `${m.generic_name}${strength}${brand}`;
 }
+
+// ===================================================================
+// Clothing Rental Platform
+// ===================================================================
+
+export interface Category {
+  id: string;
+  name: string;
+  name_am?: string;
+  slug: string;
+  icon?: string;
+  sort: number;
+}
+
+export type ShopStatus = "pending" | "approved" | "rejected" | "suspended";
+
+export interface Shop {
+  id: string;
+  owner_telegram_id: number;
+  name: string;
+  owner_name?: string;
+  phone?: string;
+  lat?: number;
+  lng?: number;
+  address?: string;
+  logo_url?: string;
+  banner_url?: string;
+  rating: number;
+  rating_count: number;
+  status: ShopStatus;
+  verified: boolean;
+  created_at: string;
+}
+
+export interface Measurements {
+  chest?: number;
+  waist?: number;
+  hips?: number;
+  length?: number;
+}
+
+export type ItemStatus =
+  | "available"
+  | "reserved"
+  | "rented"
+  | "cleaning"
+  | "repair"
+  | "hidden";
+
+export interface Item {
+  id: string;
+  shop_id: string;
+  category_id?: string;
+  name: string;
+  name_am?: string;
+  description?: string;
+  occasion?: string;
+  color?: string;
+  fabric?: string;
+  condition?: string;
+  size?: string;
+  measurements?: Measurements;
+  price_per_day?: number;
+  deposit?: number;
+  currency: string;
+  status: ItemStatus;
+  rating: number;
+  rating_count: number;
+  featured: boolean;
+  photos?: string[];
+  shop?: Shop;
+  category?: Category;
+  wishlisted?: boolean;
+  created_at: string;
+}
+
+export interface Review {
+  id: string;
+  item_id?: string;
+  author_name?: string;
+  rating: number;
+  comment?: string;
+  created_at: string;
+}
+
+export interface NearbyShop {
+  shop: Shop;
+  distance_m: number;
+  item_count: number;
+}
+
+export interface HomeFeed {
+  categories: Category[];
+  trending: Item[];
+  new_arrivals: Item[];
+  featured: Item[];
+  nearby_shops: NearbyShop[];
+}
+
+export function priceLabel(amount?: number, currency = "ETB"): string {
+  if (amount === undefined || amount === null) return "—";
+  return `${currency} ${Math.round(amount).toLocaleString()}`;
+}
+
+export function distanceLabel(m: number): string {
+  if (m < 950) return `${Math.round(m / 10) * 10} m`;
+  return `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`;
+}
+
+// Customer-visible status badges for an item.
+export function itemBadge(status: ItemStatus): { label: string; tone: string } | null {
+  switch (status) {
+    case "rented":
+      return { label: "Rented", tone: "rented" };
+    case "reserved":
+      return { label: "Reserved", tone: "reserved" };
+    case "cleaning":
+      return { label: "Cleaning", tone: "cleaning" };
+    default:
+      return null;
+  }
+}
