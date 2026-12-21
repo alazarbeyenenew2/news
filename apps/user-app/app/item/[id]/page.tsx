@@ -8,12 +8,10 @@ import {
   type Review,
   type Measurements,
   priceLabel,
-  distanceLabel,
 } from "@medicine-finder/shared";
 import { useApp } from "@/lib/provider";
 import { Map, MapMarker } from "@/components/Map";
-import { fetchRoute, RouteResult } from "@/lib/osrm";
-import type { LatLng } from "@/lib/geo";
+import { DirectionsView } from "@/components/DirectionsView";
 import { ItemCard } from "@/components/ItemCard";
 import { Spinner, Stars, StatusBadge, HeartButton, Button, Img } from "@/components/ui";
 import { itemBadge } from "@medicine-finder/shared";
@@ -26,8 +24,7 @@ export default function ItemPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [similar, setSimilar] = useState<Item[]>([]);
   const [photo, setPhoto] = useState(0);
-  const [route, setRoute] = useState<RouteResult | null>(null);
-  const [routing, setRouting] = useState(false);
+  const [showDirections, setShowDirections] = useState(false);
   const [showRent, setShowRent] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
 
@@ -50,17 +47,6 @@ export default function ItemPage() {
   const badge = itemBadge(item.status);
   const canRent = item.status === "available" || item.status === "cleaning";
   const hasShopLoc = shop?.lat != null && shop?.lng != null;
-
-  const getDirections = async () => {
-    if (!location || !hasShopLoc) return;
-    setRouting(true);
-    const dest = { lat: shop!.lat!, lng: shop!.lng! };
-    const r = await fetchRoute(location, dest);
-    setRouting(false);
-    // Stay in-app: if routing is unavailable, draw a direct line instead of
-    // handing off to an external maps app.
-    setRoute(r ?? straightLineRoute(location, dest));
-  };
 
   const onScroll = () => {
     const el = galleryRef.current;
@@ -174,35 +160,20 @@ export default function ItemPage() {
                   center={location ?? { lat: shop.lat!, lng: shop.lng! }}
                   user={location ?? undefined}
                   markers={markers}
-                  route={route?.geojson}
                   searching={!!location}
                   fit
                   className="h-52 w-full"
                 />
-                {!route ? (
-                  <button
-                    onClick={getDirections}
-                    disabled={routing || !location}
-                    className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-lg disabled:opacity-60"
-                  >
-                    {routing ? "Finding route…" : location ? "Get directions" : "Locating you…"}
-                  </button>
-                ) : (
-                  <div className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-xl bg-white/95 px-3 py-2 shadow-lg backdrop-blur">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-white">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M3 11l19-9-9 19-2-8-8-2z" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </span>
-                    <div className="flex-1">
-                      <p className="text-sm font-semibold text-ink">
-                        {distanceLabel(route.distanceM)} · {Math.round(route.durationS / 60)} min drive
-                      </p>
-                      <p className="text-[11px] text-stone-500">Route to {shop.name}</p>
-                    </div>
-                    <button onClick={() => setRoute(null)} className="text-stone-400" aria-label="Close route">✕</button>
-                  </div>
-                )}
+                <button
+                  onClick={() => setShowDirections(true)}
+                  disabled={!location}
+                  className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-lg disabled:opacity-60"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 11l19-9-9 19-2-8-8-2z" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  {location ? "Get directions" : "Locating you…"}
+                </button>
               </div>
             )}
             {shop.phone && (
@@ -272,30 +243,18 @@ export default function ItemPage() {
       </div>
 
       {showRent && <RentSheet item={item} onClose={() => setShowRent(false)} />}
+
+      {showDirections && location && hasShopLoc && (
+        <DirectionsView
+          from={location}
+          to={{ lat: shop!.lat!, lng: shop!.lng! }}
+          destName={shop!.name}
+          destAddress={shop!.address}
+          onClose={() => setShowDirections(false)}
+        />
+      )}
     </div>
   );
-}
-
-// straightLineRoute builds a direct-line route (used when OSRM is unavailable)
-// so directions always render in-app rather than opening another app.
-function straightLineRoute(from: LatLng, to: LatLng): RouteResult {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(to.lat - from.lat);
-  const dLng = toRad(to.lng - from.lng);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
-  const distanceM = 2 * R * Math.asin(Math.sqrt(a));
-  return {
-    distanceM,
-    durationS: (distanceM / 1000 / 25) * 3600, // ~25 km/h city estimate
-    geojson: {
-      type: "Feature",
-      properties: {},
-      geometry: { type: "LineString", coordinates: [[from.lng, from.lat], [to.lng, to.lat]] },
-    },
-  };
 }
 
 function MeasurementsBlock({ m }: { m?: Measurements }) {
