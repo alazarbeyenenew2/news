@@ -242,7 +242,9 @@ export function Map({
 
   return (
     <div className={`relative ${className || ""}`}>
-      <div ref={containerRef} className="absolute inset-0" />
+      {/* h-full (not absolute inset-0): maplibre-gl.css forces
+          position:relative on the map element, which would cancel inset-0. */}
+      <div ref={containerRef} className="h-full w-full" />
       {showLocate && (
         <button
           onClick={recenter}
