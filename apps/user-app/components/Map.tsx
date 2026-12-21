@@ -25,6 +25,8 @@ interface Props {
   selectedId?: string | null;
   searching?: boolean; // show a radar pulse at the user location
   fit?: boolean; // auto-fit bounds to markers (default true)
+  fitRoute?: boolean; // frame the whole route when one is present
+  showLocate?: boolean; // floating button that recentres on the user
   className?: string;
 }
 
@@ -80,13 +82,22 @@ export function Map({
   selectedId,
   searching,
   fit = true,
+  fitRoute = false,
+  showLocate = false,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markerObjs = useRef<Marker[]>([]);
+  const rafRef = useRef<number | null>(null);
   const clickRef = useRef(onMapClick);
   clickRef.current = onMapClick;
+
+  const recenter = () => {
+    const map = mapRef.current;
+    if (!map || !user) return;
+    map.easeTo({ center: [user.lng, user.lat], zoom: 15.5, duration: 500 });
+  };
 
   // Init map once.
   useEffect(() => {
@@ -172,12 +183,17 @@ export function Map({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+
     const apply = () => {
       const src = map.getSource("route") as maplibregl.GeoJSONSource | undefined;
       if (route) {
-        if (src) src.setData(route);
-        else {
-          map.addSource("route", { type: "geojson", data: route });
+        const full = route.geometry.coordinates as [number, number][];
+        if (!src) {
+          map.addSource("route", {
+            type: "geojson",
+            data: emptyLine(full[0]),
+          });
           // White casing under a Google-blue route line.
           map.addLayer({
             id: "route-casing",
@@ -194,6 +210,22 @@ export function Map({
             paint: { "line-color": "#1a73e8", "line-width": 5.5 },
           });
         }
+
+        // Frame the whole route before drawing it in.
+        if (fitRoute && full.length > 1) {
+          const bounds = full.reduce(
+            (b, p) => b.extend(p),
+            new maplibregl.LngLatBounds(full[0], full[0])
+          );
+          map.fitBounds(bounds, {
+            padding: { top: 90, left: 48, right: 48, bottom: 320 },
+            maxZoom: 16,
+            duration: 500,
+          });
+        }
+
+        // Animate the line growing from start to destination.
+        animateDraw(map, full, rafRef);
       } else if (src) {
         if (map.getLayer("route")) map.removeLayer("route");
         if (map.getLayer("route-casing")) map.removeLayer("route-casing");
@@ -202,7 +234,65 @@ export function Map({
     };
     if (map.isStyleLoaded()) apply();
     else map.once("load", apply);
-  }, [route]);
+  }, [route, fitRoute]);
 
-  return <div ref={containerRef} className={className} />;
+  useEffect(() => () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+  }, []);
+
+  return (
+    <div className={`relative ${className || ""}`}>
+      <div ref={containerRef} className="absolute inset-0" />
+      {showLocate && (
+        <button
+          onClick={recenter}
+          aria-label="Recentre on my location"
+          className="absolute bottom-4 right-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-brand shadow-lg active:scale-95"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="3.5" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" strokeLinecap="round" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function emptyLine(start: [number, number]): GeoJSON.Feature<GeoJSON.LineString> {
+  return {
+    type: "Feature",
+    properties: {},
+    geometry: { type: "LineString", coordinates: [start] },
+  };
+}
+
+// Reveal the route by progressively feeding coordinates into the source,
+// giving a quick "drawing" effect like modern map apps.
+function animateDraw(
+  map: MLMap,
+  coords: [number, number][],
+  rafRef: { current: number | null }
+) {
+  const src = map.getSource("route") as maplibregl.GeoJSONSource | undefined;
+  if (!src) return;
+  if (coords.length < 2) {
+    src.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } });
+    return;
+  }
+  const duration = Math.min(900, 300 + coords.length * 4);
+  const start = performance.now();
+  const tick = (now: number) => {
+    const t = Math.min(1, (now - start) / duration);
+    const ease = 1 - Math.pow(1 - t, 3);
+    const count = Math.max(2, Math.floor(ease * coords.length));
+    src.setData({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: coords.slice(0, count) },
+    });
+    if (t < 1) rafRef.current = requestAnimationFrame(tick);
+    else rafRef.current = null;
+  };
+  rafRef.current = requestAnimationFrame(tick);
 }
