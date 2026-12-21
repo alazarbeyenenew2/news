@@ -31,10 +31,10 @@ export function Login() {
       >
         <div className="text-center">
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-brand text-xl text-white">
-            💊
+            👗
           </div>
           <h1 className="text-lg font-bold text-slate-900">Admin sign in</h1>
-          <p className="text-sm text-slate-500">Medicine Finder</p>
+          <p className="text-sm text-slate-500">Qeme · Clothing Rental</p>
         </div>
 
         {error && (

@@ -3,8 +3,8 @@ import "./globals.css";
 import { AdminProvider } from "@/lib/provider";
 
 export const metadata: Metadata = {
-  title: "Medicine Finder — Admin",
-  description: "Approve pharmacies, manage trials and monitor the platform.",
+  title: "Qeme — Admin",
+  description: "Approve shops, manage categories and monitor the rental marketplace.",
 };
 
 export default function RootLayout({

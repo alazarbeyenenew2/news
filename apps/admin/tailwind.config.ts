@@ -9,7 +9,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        brand: { DEFAULT: "#0f766e", dark: "#115e59", light: "#99f6e4" },
+        brand: { DEFAULT: "#b23a66", dark: "#8f2c50", light: "#fbe8ef" },
+        gold: "#c29a4a",
+        ink: "#1c1917",
       },
     },
   },

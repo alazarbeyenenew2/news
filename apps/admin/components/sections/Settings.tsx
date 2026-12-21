@@ -1,63 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useAdmin } from "@/lib/provider";
-import { Button, Card, Spinner } from "@/components/ui";
+import { Card } from "@/components/ui";
 
 export function Settings() {
-  const { api } = useAdmin();
-  const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .get<Record<string, unknown>>("/api/admin/settings")
-      .then((all) => {
-        const d: Record<string, string> = {};
-        Object.entries(all).forEach(([k, v]) => {
-          d[k] = JSON.stringify(v, null, 2);
-        });
-        setDrafts(d);
-      })
-      .catch(() => {});
-  }, [api]);
-
-  async function save(key: string) {
-    setMsg(null);
-    try {
-      const parsed = JSON.parse(drafts![key]);
-      await api.put(`/api/admin/settings/${key}`, parsed);
-      setMsg(`Saved "${key}".`);
-    } catch (e) {
-      setMsg(e instanceof Error ? `Error: ${e.message}` : "Invalid JSON");
-    }
-  }
-
-  if (!drafts) return <Spinner label="Loading settings…" />;
+  const { admin, logout } = useAdmin();
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-xl font-bold text-slate-900">Settings</h2>
-      <p className="text-sm text-slate-500">
-        Pricing, trial length, grace period, and stock-verification thresholds.
-      </p>
-      {msg && <p className="text-sm text-brand-dark">{msg}</p>}
-      <div className="grid gap-4 md:grid-cols-2">
-        {Object.keys(drafts).map((key) => (
-          <Card key={key} title={key}>
-            <textarea
-              value={drafts[key]}
-              onChange={(e) =>
-                setDrafts((d) => ({ ...d!, [key]: e.target.value }))
-              }
-              rows={6}
-              className="w-full rounded-lg border border-slate-200 p-2 font-mono text-xs outline-none focus:border-brand"
-            />
-            <Button className="mt-2" onClick={() => save(key)}>
-              Save
-            </Button>
-          </Card>
-        ))}
+    <div className="max-w-xl">
+      <h1 className="mb-1 text-xl font-bold text-ink">Settings</h1>
+      <p className="mb-4 text-sm text-slate-500">Admin account and platform notes.</p>
+
+      <div className="space-y-4">
+        <Card title="Signed in as">
+          <p className="text-sm text-ink">{admin?.email || "admin"}</p>
+          {admin?.name && <p className="text-xs text-slate-400">{admin.name}</p>}
+        </Card>
+
+        <Card title="Shop approvals">
+          <p className="text-sm text-slate-600">
+            New shops register from the Telegram Mini App and stay <span className="font-medium">pending</span> until
+            approved here. Owners whose Telegram username is in <code className="rounded bg-slate-100 px-1 text-xs">SUPER_OWNER_USERNAMES</code>{" "}
+            are approved automatically.
+          </p>
+        </Card>
+
+        <Card title="Session">
+          <button onClick={logout} className="rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600">
+            Sign out
+          </button>
+        </Card>
       </div>
     </div>
   );
