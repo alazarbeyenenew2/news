@@ -89,6 +89,31 @@ type Item struct {
 	CreatedAt    time.Time     `json:"created_at"`
 }
 
+// Booking is a rental reservation of an item by a customer.
+type Booking struct {
+	ID         string    `json:"id"`
+	ItemID     string    `json:"item_id"`
+	ShopID     string    `json:"shop_id"`
+	UserID     string    `json:"user_id,omitempty"`
+	StartDate  string    `json:"start_date"` // YYYY-MM-DD
+	EndDate    string    `json:"end_date"`
+	Days       int       `json:"days"`
+	RentalFee  *float64  `json:"rental_fee,omitempty"`
+	Deposit    *float64  `json:"deposit,omitempty"`
+	ServiceFee *float64  `json:"service_fee,omitempty"`
+	Total      *float64  `json:"total,omitempty"`
+	Status     string    `json:"status"`
+	CreatedAt  time.Time `json:"created_at"`
+
+	// Display helpers populated by list queries.
+	ItemName       string `json:"item_name,omitempty"`
+	ItemPhoto      string `json:"item_photo,omitempty"`
+	Currency       string `json:"currency,omitempty"`
+	ShopName       string `json:"shop_name,omitempty"`
+	CustomerName   string `json:"customer_name,omitempty"`
+	CustomerHandle string `json:"customer_handle,omitempty"`
+}
+
 // Review is a rating + comment on an item.
 type Review struct {
 	ID         string    `json:"id"`

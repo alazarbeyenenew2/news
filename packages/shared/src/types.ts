@@ -226,6 +226,34 @@ export interface Item {
 // before the owner must delete it and post again.
 export const MAX_ITEM_EDITS = 3;
 
+export type BookingStatus =
+  | "pending"
+  | "confirmed"
+  | "picked_up"
+  | "returned"
+  | "cancelled";
+
+export interface Booking {
+  id: string;
+  item_id: string;
+  shop_id: string;
+  start_date: string;
+  end_date: string;
+  days: number;
+  rental_fee?: number;
+  deposit?: number;
+  service_fee?: number;
+  total?: number;
+  status: BookingStatus;
+  created_at: string;
+  item_name?: string;
+  item_photo?: string;
+  currency?: string;
+  shop_name?: string;
+  customer_name?: string;
+  customer_handle?: string;
+}
+
 export interface Review {
   id: string;
   item_id?: string;

@@ -7,6 +7,7 @@ import { useRenter } from "@/lib/renter-provider";
 import { Header, Img, Spinner } from "@/components/ui";
 import { NewItemSheet } from "@/components/owner/NewItemSheet";
 import { EditItemSheet } from "@/components/owner/EditItemSheet";
+import { BookingsPanel } from "@/components/owner/BookingsPanel";
 
 const STATUSES = ["available", "reserved", "rented", "cleaning", "repair", "hidden"];
 
@@ -15,6 +16,7 @@ export function Dashboard() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
+  const [tab, setTab] = useState<"items" | "bookings">("items");
 
   const load = useCallback(() => {
     api.get<{ items: Item[] }>("/api/renter/items").then((d) => setItems(d.items)).catch(() => setItems([]));
@@ -63,20 +65,40 @@ export function Dashboard() {
         <Stat label="Rented" value={String(rented)} />
       </div>
 
-      <div className="px-4 pt-4">
-        <button
-          onClick={() => setAdding(true)}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-semibold text-white"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Post a new item
-        </button>
+      <div className="mt-4 flex gap-2 border-b border-stone-200 px-4">
+        {(["items", "bookings"] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`-mb-px border-b-2 px-2 pb-2 text-sm font-semibold capitalize ${
+              tab === t ? "border-brand text-brand" : "border-transparent text-stone-400"
+            }`}
+          >
+            {t}
+          </button>
+        ))}
       </div>
 
-      <div className="px-4 py-4">
-        {!items ? (
+      {tab === "bookings" ? (
+        <div className="px-4 py-4">
+          <BookingsPanel />
+        </div>
+      ) : (
+        <>
+          <div className="px-4 pt-4">
+            <button
+              onClick={() => setAdding(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-semibold text-white"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Post a new item
+            </button>
+          </div>
+
+          <div className="px-4 py-4">
+            {!items ? (
           <Spinner />
         ) : items.length === 0 ? (
           <p className="py-10 text-center text-sm text-stone-500">No items yet. Post your first one above.</p>
@@ -114,7 +136,9 @@ export function Dashboard() {
             ))}
           </div>
         )}
-      </div>
+          </div>
+        </>
+      )}
 
       {adding && (
         <NewItemSheet

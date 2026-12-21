@@ -35,6 +35,26 @@ export function formatHours(oh?: OpeningHours): string {
 export const DAYS = DAY_ORDER;
 export const DAY_LABELS = DAY_LABEL;
 
+const BOOKING_LABEL: Record<string, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  picked_up: "Picked up",
+  returned: "Returned",
+  cancelled: "Cancelled",
+};
+
+export function bookingStatusLabel(s: string): string {
+  return BOOKING_LABEL[s] || s;
+}
+
+export function formatDateRange(start: string, end: string): string {
+  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+  const s = new Date(start + "T00:00:00").toLocaleDateString(undefined, opts);
+  if (start === end) return s;
+  const e = new Date(end + "T00:00:00").toLocaleDateString(undefined, opts);
+  return `${s} – ${e}`;
+}
+
 export function timeAgo(iso: string): string {
   const d = new Date(iso).getTime();
   const diff = Date.now() - d;

@@ -29,7 +29,7 @@ export default function ProfilePage() {
           <Row href="/owner" label="Switch to shop owner" icon="🏪" />
           <Row href="/wishlist" label="Saved items" icon="🤍" />
           <Row href="/catalog" label="Browse all" icon="🛍️" />
-          <Row label="My rentals" icon="📦" hint="Coming soon" />
+          <Row href="/bookings" label="My rentals" icon="📦" />
           <Row label="Language" icon="🌐" hint="English" />
         </div>
 

@@ -63,6 +63,9 @@ func (s *Server) Router() http.Handler {
 			r.Get("/wishlist", s.handleGetWishlist)
 			r.Post("/items/{id}/wishlist", s.handleAddWishlist)
 			r.Delete("/items/{id}/wishlist", s.handleRemoveWishlist)
+			r.Post("/items/{id}/book", s.handleCreateBooking)
+			r.Get("/bookings", s.handleCustomerBookings)
+			r.Post("/bookings/{id}/cancel", s.handleCancelBooking)
 		})
 
 		// ---- Renter Mini App ----
@@ -78,6 +81,8 @@ func (s *Server) Router() http.Handler {
 			r.Put("/renter/items/{id}", s.handleRenterUpdateItem)
 			r.Patch("/renter/items/{id}/status", s.handleRenterItemStatus)
 			r.Delete("/renter/items/{id}", s.handleRenterDeleteItem)
+			r.Get("/renter/bookings", s.handleRenterBookings)
+			r.Post("/renter/bookings/{id}/{action}", s.handleRenterBookingAction)
 		})
 
 		// ---- Admin web ----

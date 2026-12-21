@@ -9,7 +9,6 @@ import {
   type Measurements,
   priceLabel,
   distanceLabel,
-  getWebApp,
 } from "@medicine-finder/shared";
 import { useApp } from "@/lib/provider";
 import { Map, MapMarker } from "@/components/Map";
@@ -325,9 +324,13 @@ function MeasurementsBlock({ m }: { m?: Measurements }) {
 }
 
 function RentSheet({ item, onClose }: { item: Item; onClose: () => void }) {
+  const { api } = useApp();
   const today = new Date().toISOString().slice(0, 10);
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   const days = Math.max(1, Math.round((+new Date(end) - +new Date(start)) / 86400000) + 1);
   const rental = (item.price_per_day || 0) * days;
@@ -335,14 +338,16 @@ function RentSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   const service = Math.round(rental * 0.05);
   const total = rental + deposit + service;
 
-  const contact = () => {
-    const phone = item.shop?.phone;
-    const msg = `Hi, I'd like to rent "${item.name}" from ${start} to ${end} (${days} day${days > 1 ? "s" : ""}).`;
-    const wa = getWebApp();
-    if (wa && item.shop?.owner_telegram_id) {
-      wa.openTelegramLink?.(`https://t.me/share/url?url=&text=${encodeURIComponent(msg)}`);
-    } else if (phone) {
-      window.location.href = `tel:${phone}`;
+  const book = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.post(`/api/items/${item.id}/book`, { start_date: start, end_date: end });
+      setDone(true);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Could not request booking";
+      setErr(/token|unauth/i.test(msg) ? "Open Qeme inside Telegram to book." : msg);
+      setBusy(false);
     }
   };
 
@@ -350,32 +355,60 @@ function RentSheet({ item, onClose }: { item: Item; onClose: () => void }) {
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/40" onClick={onClose}>
       <div className="rounded-t-3xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-stone-300" />
-        <h2 className="font-serif text-lg font-semibold text-ink">Reserve {item.name}</h2>
-        <p className="mb-4 text-xs text-stone-500">Pick your rental dates. The shop confirms availability and the deposit at pickup.</p>
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-medium text-stone-500">
-            From
-            <input type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink" />
-          </label>
-          <label className="text-xs font-medium text-stone-500">
-            To
-            <input type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink" />
-          </label>
-        </div>
+        {done ? (
+          <div className="py-4 text-center">
+            <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-green-100 text-green-600">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6L9 17l-5-5" />
+              </svg>
+            </div>
+            <h2 className="font-serif text-lg font-semibold text-ink">Booking requested</h2>
+            <p className="mx-auto mt-1 max-w-xs text-sm text-stone-500">
+              {item.shop?.name || "The shop"} will confirm availability. Pay the rental and deposit at pickup.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <Link href="/bookings" className="flex-1 rounded-xl bg-brand py-3 text-center text-sm font-semibold text-white">
+                View my rentals
+              </Link>
+              <button onClick={onClose} className="flex-1 rounded-xl border border-stone-300 py-3 text-sm font-semibold text-ink">
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <h2 className="font-serif text-lg font-semibold text-ink">Reserve {item.name}</h2>
+            <p className="mb-4 text-xs text-stone-500">Pick your rental dates. The shop confirms availability and the deposit at pickup.</p>
 
-        <div className="mt-4 space-y-1.5 rounded-xl bg-stone-50 p-3 text-sm">
-          <Line label={`Rental (${days} day${days > 1 ? "s" : ""})`} value={priceLabel(rental, item.currency)} />
-          <Line label="Service fee" value={priceLabel(service, item.currency)} />
-          <Line label="Refundable deposit" value={priceLabel(deposit, item.currency)} />
-          <div className="my-1 border-t border-stone-200" />
-          <Line label="Total" value={priceLabel(total, item.currency)} bold />
-        </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs font-medium text-stone-500">
+                From
+                <input type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink" />
+              </label>
+              <label className="text-xs font-medium text-stone-500">
+                To
+                <input type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-ink" />
+              </label>
+            </div>
 
-        <div className="mt-4">
-          <Button full onClick={contact}>Request booking from shop</Button>
-        </div>
-        <p className="mt-2 text-center text-[11px] text-stone-400">Online payment is coming soon — for now the shop confirms directly.</p>
+            <div className="mt-4 space-y-1.5 rounded-xl bg-stone-50 p-3 text-sm">
+              <Line label={`Rental (${days} day${days > 1 ? "s" : ""})`} value={priceLabel(rental, item.currency)} />
+              <Line label="Service fee" value={priceLabel(service, item.currency)} />
+              <Line label="Refundable deposit" value={priceLabel(deposit, item.currency)} />
+              <div className="my-1 border-t border-stone-200" />
+              <Line label="Total due at pickup" value={priceLabel(total, item.currency)} bold />
+            </div>
+
+            {err && <p className="mt-3 text-center text-sm text-red-600">{err}</p>}
+            <div className="mt-4">
+              <Button full onClick={book} disabled={busy}>
+                {busy ? "Requesting…" : "Request to rent"}
+              </Button>
+            </div>
+            <p className="mt-2 text-center text-[11px] text-stone-400">Online payment is coming soon — for now the shop confirms directly.</p>
+          </>
+        )}
       </div>
     </div>
   );
