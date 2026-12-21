@@ -229,6 +229,43 @@ func (s *Store) RenterBookingAction(ctx context.Context, shopID, bookingID, acti
 	return tx.Commit(ctx)
 }
 
+// BookingParties returns the Telegram ids and display fields needed to notify
+// the people involved in a booking.
+type BookingParties struct {
+	CustomerTelegramID int64
+	OwnerTelegramID    int64
+	CustomerName       string
+	ItemName           string
+	ShopName           string
+	StartDate          string
+	EndDate            string
+}
+
+func (s *Store) BookingParties(ctx context.Context, bookingID string) (*BookingParties, error) {
+	var p BookingParties
+	var start, end time.Time
+	err := s.pool.QueryRow(ctx, `
+		SELECT u.telegram_id, sh.owner_telegram_id,
+		       trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')),
+		       it.name, sh.name, b.start_date, b.end_date
+		FROM bookings b
+		JOIN items it ON it.id = b.item_id
+		JOIN shops sh ON sh.id = b.shop_id
+		JOIN app_users u ON u.id = b.user_id
+		WHERE b.id = $1`, bookingID).
+		Scan(&p.CustomerTelegramID, &p.OwnerTelegramID, &p.CustomerName,
+			&p.ItemName, &p.ShopName, &start, &end)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	p.StartDate = start.Format(dateFmt)
+	p.EndDate = end.Format(dateFmt)
+	return &p, nil
+}
+
 // CancelBooking lets a customer cancel their own booking before pickup.
 func (s *Store) CancelBooking(ctx context.Context, userID, bookingID string) error {
 	ct, err := s.pool.Exec(ctx,

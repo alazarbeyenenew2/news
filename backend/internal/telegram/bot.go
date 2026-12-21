@@ -6,18 +6,27 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 )
 
 // Bot is a minimal Telegram Bot API client — enough to send notifications with
 // inline buttons and answer callback queries.
 type Bot struct {
-	token  string
-	client *http.Client
+	token   string
+	baseURL string
+	client  *http.Client
 }
 
 func NewBot(token string) *Bot {
-	return &Bot{token: token, client: &http.Client{Timeout: 15 * time.Second}}
+	// TELEGRAM_API_BASE lets tests/local runs point the client at a stand-in
+	// server; it defaults to the real Telegram API.
+	base := strings.TrimRight(os.Getenv("TELEGRAM_API_BASE"), "/")
+	if base == "" {
+		base = "https://api.telegram.org"
+	}
+	return &Bot{token: token, baseURL: base, client: &http.Client{Timeout: 15 * time.Second}}
 }
 
 // Enabled reports whether a token was configured.
@@ -41,7 +50,7 @@ func (b *Bot) call(ctx context.Context, method string, payload any) error {
 	if err != nil {
 		return err
 	}
-	url := fmt.Sprintf("https://api.telegram.org/bot%s/%s", b.token, method)
+	url := fmt.Sprintf("%s/bot%s/%s", b.baseURL, b.token, method)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return err
